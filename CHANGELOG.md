@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.48.1
+
+### Bug Fixes 🐛
+
+- (replay) Keep mutation removals when their node is missing on seek by @gggritso with @sentry-junior in [#370](https://github.com/getsentry/rrweb/pull/370)
+
 ## 2.48.0
 
 ### Bug Fixes 🐛
