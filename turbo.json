@@ -38,7 +38,10 @@
       "passThroughEnv": ["CLEAR_DIST_DIR"]
     },
     "build:tarball": {
-      "dependsOn": ["prepack"]
+      // `npm pack` reruns each package's prepack build, which rewrites its
+      // dist/. Wait for dependencies to finish packing so a package never
+      // builds against a dependency's half-written dist/.
+      "dependsOn": ["prepack", "^build:tarball"]
     },
     "typings": {},
     "check-types": {}
