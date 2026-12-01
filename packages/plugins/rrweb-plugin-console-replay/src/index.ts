@@ -1,11 +1,8 @@
-import {
-  LogLevel,
-  LogData,
-  PLUGIN_NAME,
-} from '@rrweb/rrweb-plugin-console-record';
-import type { eventWithTime } from '@sentry-internal/rrweb-types';
-import { EventType, IncrementalSource } from '@sentry-internal/rrweb-types';
-import type { ReplayPlugin, Replayer } from '@sentry-internal/rrweb';
+import type { LogLevel, LogData } from '@rrweb/rrweb-plugin-console-record';
+import { PLUGIN_NAME } from '@rrweb/rrweb-plugin-console-record';
+import type { eventWithTime } from '@sentry/rrweb-types';
+import { EventType, IncrementalSource } from '@sentry/rrweb-types';
+import type { ReplayPlugin, Replayer } from '@sentry/rrweb';
 
 /**
  * define an interface to replay log records

@@ -2,7 +2,7 @@
 
 Plugin that live streams contents of canvas elements via webrtc
 
-## Example of live streaming via `yarn live-stream`
+## Example of live streaming via `pnpm live-stream`
 
 https://user-images.githubusercontent.com/4106/186701616-fd71a107-5d53-423c-ba09-0395a3a0252f.mov
 
@@ -13,7 +13,7 @@ https://user-images.githubusercontent.com/4106/186701616-fd71a107-5d53-423c-ba09
 ```js
 // Record side
 
-import rrweb from '@sentry-internal/rrweb';
+import rrweb from '@sentry/rrweb';
 import { RRWebPluginCanvasWebRTCRecord } from 'rrweb-plugin-canvas-webrtc-record';
 
 const webRTCRecordPlugin = new RRWebPluginCanvasWebRTCRecord({
@@ -42,7 +42,7 @@ rrweb.record({
 
 ```js
 // Replay side
-import rrweb from '@sentry-internal/rrweb';
+import rrweb from '@sentry/rrweb';
 import { RRWebPluginCanvasWebRTCReplay } from 'rrweb-plugin-canvas-webrtc-replay';
 
 const webRTCReplayPlugin = new RRWebPluginCanvasWebRTCReplay({

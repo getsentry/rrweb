@@ -8,14 +8,11 @@ import type {
   IWindow,
   DeprecatedMirror,
   textMutation,
-} from '@sentry-internal/rrweb-types';
-import type { IMirror, Mirror } from '@sentry-internal/rrweb-snapshot';
-import {
-  createMatchPredicate,
-  distanceToMatch,
-} from '@sentry-internal/rrweb-snapshot';
-import { isShadowRoot, IGNORED_NODE } from '@sentry-internal/rrweb-snapshot';
-import type { RRNode, RRIFrameElement } from '@sentry-internal/rrdom';
+} from '@sentry/rrweb-types';
+import type { IMirror, Mirror } from '@sentry/rrweb-snapshot';
+import { createMatchPredicate, distanceToMatch } from '@sentry/rrweb-snapshot';
+import { isShadowRoot, IGNORED_NODE } from '@sentry/rrweb-snapshot';
+import type { RRNode, RRIFrameElement } from '@sentry/rrdom';
 
 export function on(
   type: string,
@@ -187,19 +184,19 @@ export function getWindowScroll(win: Window) {
     left: doc.scrollingElement
       ? doc.scrollingElement.scrollLeft
       : win.pageXOffset !== undefined
-      ? win.pageXOffset
-      : doc?.documentElement.scrollLeft ||
-        doc?.body?.parentElement?.scrollLeft ||
-        doc?.body?.scrollLeft ||
-        0,
+        ? win.pageXOffset
+        : doc?.documentElement.scrollLeft ||
+          doc?.body?.parentElement?.scrollLeft ||
+          doc?.body?.scrollLeft ||
+          0,
     top: doc.scrollingElement
       ? doc.scrollingElement.scrollTop
       : win.pageYOffset !== undefined
-      ? win.pageYOffset
-      : doc?.documentElement.scrollTop ||
-        doc?.body?.parentElement?.scrollTop ||
-        doc?.body?.scrollTop ||
-        0,
+        ? win.pageYOffset
+        : doc?.documentElement.scrollTop ||
+          doc?.body?.parentElement?.scrollTop ||
+          doc?.body?.scrollTop ||
+          0,
   };
 }
 
@@ -447,10 +444,10 @@ export function isSerializedStylesheet<TNode extends Node | RRNode>(
 ): boolean {
   return Boolean(
     n.nodeName === 'LINK' &&
-      n.nodeType === n.ELEMENT_NODE &&
-      (n as HTMLElement).getAttribute &&
-      (n as HTMLElement).getAttribute('rel') === 'stylesheet' &&
-      mirror.getMeta(n),
+    n.nodeType === n.ELEMENT_NODE &&
+    (n as HTMLElement).getAttribute &&
+    (n as HTMLElement).getAttribute('rel') === 'stylesheet' &&
+    mirror.getMeta(n),
   );
 }
 
@@ -520,7 +517,7 @@ export function uniqueTextMutations(mutations: textMutation[]): textMutation[] {
   const idSet = new Set<number>();
   const uniqueMutations: textMutation[] = [];
 
-  for (let i = mutations.length; i--; ) {
+  for (let i = mutations.length; i--;) {
     const mutation = mutations[i];
     if (!idSet.has(mutation.id)) {
       uniqueMutations.push(mutation);
@@ -635,8 +632,12 @@ function getImplementation<T extends keyof CacheableImplementations>(
     return cached;
   }
 
+  type AnyFn = (...args: unknown[]) => unknown;
+
+  const windowImpl = (window[name] as AnyFn).bind(window);
+  let impl = windowImpl;
+
   const document = window.document;
-  let impl = window[name] as CacheableImplementations[T];
   if (document && typeof document.createElement === 'function') {
     try {
       const sandbox = document.createElement('iframe');
@@ -644,9 +645,20 @@ function getImplementation<T extends keyof CacheableImplementations>(
       document.head.appendChild(sandbox);
       const contentWindow = sandbox.contentWindow;
       if (contentWindow && contentWindow[name]) {
-        impl =
-          // eslint-disable-next-line @typescript-eslint/unbound-method
-          contentWindow[name] as CacheableImplementations[T];
+        const sandboxImpl = (contentWindow[name] as AnyFn).bind(window);
+
+        // The implementation taken from the (since removed) sandbox iframe can throw when called,
+        // e.g. Firefox sometimes throws `NS_ERROR_NOT_INITIALIZED`. In that case, fall back to
+        // (and cache) the window's own implementation.
+        impl = (...args) => {
+          try {
+            return sandboxImpl(...args);
+          } catch {
+            cachedImplementations[name] =
+              windowImpl as CacheableImplementations[T];
+            return windowImpl(...args);
+          }
+        };
       }
       document.head.removeChild(sandbox);
     } catch (e) {
@@ -654,9 +666,7 @@ function getImplementation<T extends keyof CacheableImplementations>(
     }
   }
 
-  return (cachedImplementations[name] = impl.bind(
-    window,
-  ) as CacheableImplementations[T]);
+  return (cachedImplementations[name] = impl as CacheableImplementations[T]);
 }
 
 export function onRequestAnimationFrame(
@@ -675,4 +685,22 @@ export function clearTimeout(
   ...rest: Parameters<typeof window.clearTimeout>
 ): ReturnType<typeof window.clearTimeout> {
   return getImplementation('clearTimeout')(...rest);
+}
+
+/**
+ * Calls every handler, including the ones after a handler that throws, and
+ * returns the errors they threw, in order. The caller decides whether to
+ * rethrow them. Used for teardown, so that one failing cleanup step does not
+ * leave the remaining observers and patches in place.
+ */
+export function runAll(handlers: (() => void)[]): unknown[] {
+  const errors: unknown[] = [];
+  for (const handler of handlers) {
+    try {
+      handler();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  return errors;
 }

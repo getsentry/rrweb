@@ -1,7 +1,5 @@
-import type { ICrossOriginIframeMirror } from '@sentry-internal/rrweb-types';
-export default class CrossOriginIframeMirror
-  implements ICrossOriginIframeMirror
-{
+import type { ICrossOriginIframeMirror } from '@sentry/rrweb-types';
+export default class CrossOriginIframeMirror implements ICrossOriginIframeMirror {
   private iframeIdToRemoteIdMap: WeakMap<
     HTMLIFrameElement,
     Map<number, number>

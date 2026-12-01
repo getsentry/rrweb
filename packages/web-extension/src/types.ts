@@ -1,4 +1,4 @@
-import type { eventWithTime } from '@sentry-internal/rrweb-types';
+import type { eventWithTime } from '@sentry/rrweb-types';
 
 export enum SyncDataKey {
   settings = 'settings',
@@ -8,9 +8,7 @@ export type SyncData = {
   [SyncDataKey.settings]: Settings;
 };
 
-export type Settings = {
-  //
-};
+export type Settings = Record<string, never>;
 
 export enum LocalDataKey {
   recorderStatus = 'recorder_status',

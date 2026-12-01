@@ -1,14 +1,15 @@
+import type { Mirror } from '@sentry/rrweb-snapshot';
 import {
   maskInputValue,
-  Mirror,
   getInputType,
   getInputValue,
   shouldMaskInput,
   toLowerCase,
   needMaskingText,
   toUpperCase,
-} from '@sentry-internal/rrweb-snapshot';
+} from '@sentry/rrweb-snapshot';
 import type { FontFaceSet } from 'css-font-loading-module';
+import type { StyleSheetMirror } from '../utils';
 import {
   throttle,
   on,
@@ -19,25 +20,31 @@ import {
   isBlocked,
   legacy_isTouchEvent,
   patch,
-  StyleSheetMirror,
   nowTimestamp,
   setTimeout,
+  runAll,
 } from '../utils';
-import type { observerParam, MutationBufferParam } from '../types';
-import {
+import type {
+  observerParam,
+  MutationBufferParam,
+  OnMutationHelpers,
+} from '../types';
+import type {
   mousePosition,
-  MouseInteractions,
-  PointerTypes,
   listenerHandler,
   inputValue,
   hookResetter,
-  IncrementalSource,
-  MediaInteractions,
   fontParam,
   IWindow,
   SelectionRange,
   hooksParam,
-} from '@sentry-internal/rrweb-types';
+} from '@sentry/rrweb-types';
+import {
+  MouseInteractions,
+  PointerTypes,
+  IncrementalSource,
+  MediaInteractions,
+} from '@sentry/rrweb-types';
 import MutationBuffer from './mutation';
 import { callbackWrapper } from './error-handler';
 
@@ -51,6 +58,18 @@ type WindowWithAngularZone = IWindow & {
 };
 
 export const mutationBuffers: MutationBuffer[] = [];
+
+/** Iterates over a copy: callbacks may add or remove buffers. */
+export function forEachMutationBuffer(
+  cb: (buffer: MutationBuffer) => void,
+): void {
+  [...mutationBuffers].forEach(cb);
+}
+
+/**
+ * Lets per-shadow-root observers be fully torn down when their root detaches.
+ */
+const observerBuffers = new WeakMap<MutationObserver, MutationBuffer>();
 
 // Event.path is non-standard and used in some older browsers
 type NonStandardEvent = Omit<Event, 'composedPath'> & {
@@ -106,16 +125,31 @@ export function initMutationObserver(
       window as unknown as Record<string, typeof MutationObserver>
     )[angularZoneSymbol];
   }
+  const { onMutation, blockClass, blockSelector, unblockSelector } = options;
+  // Created once per observer, so there is no per-batch allocation.
+  // `isBlocked` is only evaluated if `onMutation` actually calls it.
+  const onMutationHelpers: OnMutationHelpers = {
+    isBlocked: (node) =>
+      isBlocked(node, blockClass, blockSelector, unblockSelector, true),
+  };
   const observer = new (mutationObserverCtor as new (
     callback: MutationCallback,
   ) => MutationObserver)(
     callbackWrapper((mutations) => {
-      // If this callback returns `false`, we do not want to process the mutations
-      // This can be used to e.g. do a manual full snapshot when mutations become too large, or similar.
-      if (options.onMutation && options.onMutation(mutations) === false) {
-        return;
+      let toProcess = mutations;
+      if (onMutation) {
+        // `false`: skip the whole batch (e.g. to take a manual full snapshot instead).
+        // Array: only process the returned mutations (e.g. drop mutations the caller does not care about).
+        // Anything else: process the batch as usual.
+        const result = onMutation(mutations, onMutationHelpers);
+        if (result === false) {
+          return;
+        }
+        if (Array.isArray(result)) {
+          toProcess = result;
+        }
       }
-      mutationBuffer.processMutations.bind(mutationBuffer)(mutations);
+      mutationBuffer.processMutations(toProcess);
     }),
   );
   observer.observe(rootEl, {
@@ -126,7 +160,24 @@ export function initMutationObserver(
     childList: true,
     subtree: true,
   });
+  observerBuffers.set(observer, mutationBuffer);
   return observer;
+}
+
+/** Disconnects an observer and drops its buffer from the registry. */
+export function removeMutationBuffer(observer: MutationObserver): void {
+  // Undelivered records can hold removals the mirror still has to drop.
+  const pending = observer.takeRecords();
+  observer.disconnect();
+  const buffer = observerBuffers.get(observer);
+  if (buffer) {
+    buffer.release(pending);
+    const index = mutationBuffers.indexOf(buffer);
+    if (index !== -1) {
+      mutationBuffers.splice(index, 1);
+    }
+    observerBuffers.delete(observer);
+  }
 }
 
 function initMoveObserver({
@@ -195,8 +246,8 @@ function initMoveObserver({
           typeof DragEvent !== 'undefined' && evt instanceof DragEvent
             ? IncrementalSource.Drag
             : evt instanceof MouseEvent
-            ? IncrementalSource.MouseMove
-            : IncrementalSource.TouchMove,
+              ? IncrementalSource.MouseMove
+              : IncrementalSource.TouchMove,
         );
       }),
       threshold,
@@ -450,13 +501,7 @@ function initInputObserver({
       !target ||
       !tagName ||
       INPUT_TAGS.indexOf(tagName) < 0 ||
-      isBlocked(
-        target as Node,
-        blockClass,
-        blockSelector,
-        unblockSelector,
-        true,
-      )
+      isBlocked(target, blockClass, blockSelector, unblockSelector, true)
     ) {
       return;
     }
@@ -484,7 +529,7 @@ function initInputObserver({
     });
 
     const forceMask = needMaskingText(
-      target as Node,
+      target,
       maskTextClass,
       maskTextSelector,
       unmaskTextClass,
@@ -598,11 +643,6 @@ function initInputObserver({
   });
 }
 
-type GroupingCSSRule =
-  | CSSGroupingRule
-  | CSSMediaRule
-  | CSSSupportsRule
-  | CSSConditionRule;
 type GroupingCSSRuleTypes =
   | typeof CSSGroupingRule
   | typeof CSSMediaRule
@@ -622,9 +662,7 @@ function getNestedCSSRulePositions(rule: CSSRule): number[] {
       (hasNestedCSSRule('CSSConditionRule') &&
         childRule.parentRule instanceof CSSConditionRule)
     ) {
-      const rules = Array.from(
-        (childRule.parentRule as GroupingCSSRule).cssRules,
-      );
+      const rules = Array.from(childRule.parentRule.cssRules);
       const index = rules.indexOf(childRule);
       pos.unshift(index);
     } else if (childRule.parentStyleSheet) {
@@ -651,7 +689,7 @@ function getIdAndStyleId(
 } {
   let id, styleId;
   if (!sheet) return {};
-  if (sheet.ownerNode) id = mirror.getId(sheet.ownerNode as Node);
+  if (sheet.ownerNode) id = mirror.getId(sheet.ownerNode);
   else styleId = styleMirror.getId(sheet);
   return {
     styleId,
@@ -935,45 +973,97 @@ export function initAdoptedStyleSheetObserver(
         'adoptedStyleSheets',
       )
     : undefined;
+  // What `host` itself defines, if anything, as opposed to what it inherits
+  // from the prototype. Usually nothing.
+  const previousAdoptedStyleSheetsDescriptor = Object.getOwnPropertyDescriptor(
+    host,
+    'adoptedStyleSheets',
+  );
   if (
     hostId === null ||
     hostId === -1 ||
     !patchTarget ||
-    !originalPropertyDescriptor
+    !originalPropertyDescriptor ||
+    // Another script locked `host` itself: it put a locked property on it, or
+    // sealed or froze it. Patching would throw, so we don't. Full snapshots
+    // still capture the adopted stylesheets; we only miss changes between
+    // snapshots.
+    previousAdoptedStyleSheetsDescriptor?.configurable === false ||
+    !Object.isExtensible(host)
   )
     return () => {
       //
     };
 
-  // Patch adoptedStyleSheets by overriding the original one.
+  // Set to false on teardown. If the override can't be removed, it stays on
+  // `host` but stops recording.
+  let adoptedStyleSheetsOverrideIsActive = true;
+  // Kept in a variable so that teardown can check whether the property on
+  // `host` is still ours: the descriptor's `set` is then this exact function.
+  const adoptedStyleSheetsSetter = function (
+    this: Document | ShadowRoot,
+    sheets: CSSStyleSheet[],
+  ) {
+    originalPropertyDescriptor.set?.call(this, sheets);
+    if (
+      adoptedStyleSheetsOverrideIsActive &&
+      hostId !== null &&
+      hostId !== -1
+    ) {
+      try {
+        stylesheetManager.adoptStyleSheets(sheets, hostId);
+      } catch (e) {
+        // for safety
+      }
+    }
+  };
+
+  // Patch adoptedStyleSheets by defining an own property on `host`. It shadows
+  // the property inherited from `patchTarget.prototype`, which is where
+  // `originalPropertyDescriptor` comes from. If another script already put a
+  // configurable own property on `host`, ours replaces it, and teardown puts
+  // `previousAdoptedStyleSheetsDescriptor` back.
+  //
+  // Always `configurable: true`, even when `originalPropertyDescriptor` isn't,
+  // so that teardown can remove the patch. The flag only applies to our own
+  // property on `host`. The property on `patchTarget.prototype` isn't touched,
+  // so a lock that another script put there stays in place, and shadowing a
+  // locked inherited property with an own property is allowed. Copying
+  // `originalPropertyDescriptor.configurable` instead would lock our own
+  // property whenever the inherited one is locked, and removing it on stop
+  // would throw "Cannot redefine property".
   Object.defineProperty(host, 'adoptedStyleSheets', {
-    configurable: originalPropertyDescriptor.configurable,
+    configurable: true,
     enumerable: originalPropertyDescriptor.enumerable,
     get(): CSSStyleSheet[] {
       return originalPropertyDescriptor.get?.call(this) as CSSStyleSheet[];
     },
-    set(sheets: CSSStyleSheet[]) {
-      const result = originalPropertyDescriptor.set?.call(this, sheets);
-      if (hostId !== null && hostId !== -1) {
-        try {
-          stylesheetManager.adoptStyleSheets(sheets, hostId);
-        } catch (e) {
-          // for safety
-        }
-      }
-      return result;
-    },
+    set: adoptedStyleSheetsSetter,
   });
 
   return callbackWrapper(() => {
-    Object.defineProperty(host, 'adoptedStyleSheets', {
-      configurable: originalPropertyDescriptor.configurable,
-      enumerable: originalPropertyDescriptor.enumerable,
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      get: originalPropertyDescriptor.get,
-      // eslint-disable-next-line @typescript-eslint/unbound-method
-      set: originalPropertyDescriptor.set,
-    });
+    adoptedStyleSheetsOverrideIsActive = false;
+    // In case another script has replaced our property since we patched it,
+    // leave theirs alone.
+    const currentDescriptor = Object.getOwnPropertyDescriptor(
+      host,
+      'adoptedStyleSheets',
+    );
+    if (currentDescriptor?.set !== adoptedStyleSheetsSetter) return;
+    // In case the descriptor has been changed during recording to make our
+    // property non-configurable (by redefining it, or by sealing or freezing
+    // `host`), use `Reflect`, which returns false instead of throwing. Our
+    // property then stays behind and only forwards to the browser's setter,
+    // because `adoptedStyleSheetsOverrideIsActive` is false.
+    if (previousAdoptedStyleSheetsDescriptor) {
+      Reflect.defineProperty(
+        host,
+        'adoptedStyleSheets',
+        previousAdoptedStyleSheetsDescriptor,
+      );
+    } else {
+      Reflect.deleteProperty(host, 'adoptedStyleSheets');
+    }
   });
 }
 
@@ -1135,7 +1225,11 @@ function initFontObserver({ fontCb, doc }: observerParam): listenerHandler {
     source: string | ArrayBufferLike,
     descriptors?: FontFaceDescriptors,
   ) {
-    const fontFace = new originalFontFace(family, source, descriptors);
+    const fontFace = new originalFontFace(
+      family,
+      source as string | BufferSource,
+      descriptors,
+    );
     fontMap.set(fontFace, {
       family,
       buffer: typeof source !== 'string',
@@ -1332,21 +1426,26 @@ export function initObservers(
   }
 
   return callbackWrapper(() => {
-    mutationBuffers.forEach((b) => b.reset());
-    mutationObserver?.disconnect();
-    mousemoveHandler();
-    mouseInteractionHandler();
-    scrollHandler();
-    viewportResizeHandler();
-    inputHandler();
-    mediaInteractionHandler();
-    styleSheetObserver();
-    adoptedStyleSheetObserver();
-    styleDeclarationObserver();
-    fontObserver();
-    selectionObserver();
-    customElementObserver();
-    pluginHandlers.forEach((h) => h());
+    const errors = runAll([
+      () => forEachMutationBuffer((b) => b.reset()),
+      () => mutationObserver?.disconnect(),
+      mousemoveHandler,
+      mouseInteractionHandler,
+      scrollHandler,
+      viewportResizeHandler,
+      inputHandler,
+      mediaInteractionHandler,
+      styleSheetObserver,
+      adoptedStyleSheetObserver,
+      styleDeclarationObserver,
+      fontObserver,
+      selectionObserver,
+      customElementObserver,
+      ...pluginHandlers,
+    ]);
+    // Rethrow so the error handler and `record()`'s stop function still see
+    // the failure.
+    if (errors.length > 0) throw errors[0];
   });
 }
 
@@ -1363,10 +1462,10 @@ function hasNestedCSSRule(prop: CSSGroupingProp): boolean {
 function canMonkeyPatchNestedCSSRule(prop: CSSGroupingProp): boolean {
   return Boolean(
     typeof window[prop] !== 'undefined' &&
-      // Note: Generally, this check _shouldn't_ be necessary
-      // However, in some scenarios (e.g. jsdom) this can sometimes fail, so we check for it here
-      window[prop].prototype &&
-      'insertRule' in window[prop].prototype &&
-      'deleteRule' in window[prop].prototype,
+    // Note: Generally, this check _shouldn't_ be necessary
+    // However, in some scenarios (e.g. jsdom) this can sometimes fail, so we check for it here
+    window[prop].prototype &&
+    'insertRule' in window[prop].prototype &&
+    'deleteRule' in window[prop].prototype,
   );
 }

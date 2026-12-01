@@ -1,15 +1,17 @@
+import type {
+  BuildCache,
+  Mirror,
+  attributes,
+  serializedElementNodeWithId,
+} from '@sentry/rrweb-snapshot';
 import {
   rebuild,
   buildNodeWithSN,
   NodeType,
-  BuildCache,
   createCache,
-  Mirror,
   createMirror,
-  attributes,
-  serializedElementNodeWithId,
   toLowerCase,
-} from '@sentry-internal/rrweb-snapshot';
+} from '@sentry/rrweb-snapshot';
 import {
   RRDocument,
   createOrGetNode,
@@ -19,7 +21,7 @@ import {
   getDefaultSN,
   getIFrameContentDocument,
   getIFrameContentWindow,
-} from '@sentry-internal/rrdom';
+} from '@sentry/rrdom';
 import type {
   RRNode,
   RRElement,
@@ -29,7 +31,7 @@ import type {
   RRCanvasElement,
   ReplayerHandler,
   Mirror as RRDOMMirror,
-} from '@sentry-internal/rrdom';
+} from '@sentry/rrdom';
 import * as mittProxy from 'mitt';
 import { polyfill as smoothscrollPolyfill } from './smoothscroll';
 import { Timer } from './timer';
@@ -42,27 +44,20 @@ import {
   type SpeedMachineState,
 } from './machine';
 import type { playerConfig, missingNodeMap } from '../types';
-import {
-  EventType,
-  IncrementalSource,
+import type {
   fullSnapshotEvent,
   eventWithTime,
-  MouseInteractions,
   playerMetaData,
   viewportResizeDimension,
   addedNodeMutation,
   incrementalSnapshotEvent,
   incrementalData,
-  ReplayerEvents,
   Handler,
   Emitter,
-  MediaInteractions,
-  metaEvent,
   mutationData,
   scrollData,
   inputData,
   canvasMutationData,
-  styleValueWithPriority,
   mouseMovePos,
   IWindow,
   canvasMutationCommand,
@@ -72,14 +67,22 @@ import {
   styleSheetRuleData,
   styleDeclarationData,
   adoptedStyleSheetData,
+  styleSheetAddRule,
   mouseInteractionData,
   mousemoveData,
-} from '@sentry-internal/rrweb-types';
+} from '@sentry/rrweb-types';
+import {
+  EventType,
+  IncrementalSource,
+  MouseInteractions,
+  ReplayerEvents,
+  MediaInteractions,
+} from '@sentry/rrweb-types';
+import type { AppendedIframe } from '../utils';
 import {
   polyfill,
   queueToResolveTrees,
   iterateResolveTree,
-  AppendedIframe,
   getBaseDimension,
   hasShadowRoot,
   isSerializedIframe,
@@ -189,6 +192,15 @@ export class Replayer {
   // Used to track StyleSheetObjects adopted on multiple document hosts.
   private styleMirror: StyleSheetMirror = new StyleSheetMirror();
 
+  // Adopted stylesheets whose host was missing, keyed by styleId.
+  private pendingAdoptedStyles = new Map<
+    number,
+    {
+      rules: styleSheetAddRule[];
+      mutations: (styleSheetRuleData | styleDeclarationData)[];
+    }
+  >();
+
   private firstFullSnapshot: eventWithTime | true | null = null;
 
   private newDocumentQueue: addedNodeMutation[] = [];
@@ -252,7 +264,7 @@ export class Replayer {
     this.handleResize = this.handleResize.bind(this);
     this.getCastFn = this.getCastFn.bind(this);
     this.applyEventsSynchronously = this.applyEventsSynchronously.bind(this);
-    this.emitter.on(ReplayerEvents.Resize, this.handleResize as Handler);
+    this.emitter.on(ReplayerEvents.Resize, this.handleResize);
 
     this.setupDom();
 
@@ -337,15 +349,16 @@ export class Replayer {
           }
         }
 
-        this.constructedStyleMutations.forEach((data) => {
-          this.applyStyleSheetMutation(data);
-        });
-        this.constructedStyleMutations = [];
-
+        // Adoptions go first since they create the sheets these mutations target.
         this.adoptedStyleSheets.forEach((data) => {
           this.applyAdoptedStyleSheet(data);
         });
         this.adoptedStyleSheets = [];
+
+        this.constructedStyleMutations.forEach((data) => {
+          this.applyStyleSheetMutation(data);
+        });
+        this.constructedStyleMutations = [];
       }
 
       for (const [
@@ -390,6 +403,7 @@ export class Replayer {
       this.firstFullSnapshot = null;
       this.mirror.reset();
       this.styleMirror.reset();
+      this.pendingAdoptedStyles.clear();
     });
 
     const timer = new Timer([], {
@@ -442,7 +456,7 @@ export class Replayer {
       (e) => e.type === EventType.FullSnapshot,
     );
     if (firstMeta) {
-      const { width, height } = firstMeta.data as metaEvent['data'];
+      const { width, height } = firstMeta.data;
       setTimeout(() => {
         this.emitter.emit(ReplayerEvents.Resize, {
           width,
@@ -458,9 +472,7 @@ export class Replayer {
           return;
         }
         this.firstFullSnapshot = firstFullsnapshot;
-        this.rebuildFullSnapshot(
-          firstFullsnapshot as fullSnapshotEvent & { timestamp: number },
-        );
+        this.rebuildFullSnapshot(firstFullsnapshot);
         this.iframe.contentWindow?.scrollTo(
           (firstFullsnapshot as fullSnapshotEvent).data.initialOffset,
         );
@@ -815,6 +827,7 @@ export class Replayer {
           this.rebuildFullSnapshot(event, isSync);
           this.iframe.contentWindow?.scrollTo(event.data.initialOffset);
           this.styleMirror.reset();
+          this.pendingAdoptedStyles.clear();
         };
         break;
       case EventType.IncrementalSnapshot:
@@ -1035,10 +1048,7 @@ export class Replayer {
         iframeContentDoc
       ) {
         const { documentElement, head } = iframeContentDoc;
-        this.insertStyleRules(
-          documentElement as HTMLElement | RRElement,
-          head as HTMLElement | RRElement,
-        );
+        this.insertStyleRules(documentElement, head);
       }
 
       // Skip the plugin onBuild callback in the virtual dom mode
@@ -1592,7 +1602,10 @@ export class Replayer {
     const mirror = this.usingVirtualDom ? this.virtualDom.mirror : this.mirror;
     type TNode = typeof mirror extends Mirror ? Node : RRNode;
 
-    d.removes = d.removes.filter((mutation) => {
+    // filter into a local list rather than reassigning `d.removes`: the event
+    // object is re-applied on every seek, so a node that is only transiently
+    // absent here must not drop the removal from later replays
+    const removes = d.removes.filter((mutation) => {
       // warn of absence from mirror before we start applying each removal
       // as earlier removals could remove a tree that includes a later removal
       if (!mirror.getNode(mutation.id)) {
@@ -1601,7 +1614,7 @@ export class Replayer {
       }
       return true;
     });
-    d.removes.forEach((mutation) => {
+    removes.forEach((mutation) => {
       const target = mirror.getNode(mutation.id);
       if (!target) {
         // no need to warn here, an ancestor may have already been removed
@@ -1712,8 +1725,8 @@ export class Replayer {
       const targetDoc = mutation.node.rootId
         ? mirror.getNode(mutation.node.rootId)
         : this.usingVirtualDom
-        ? this.virtualDom
-        : iframeDoc;
+          ? this.virtualDom
+          : iframeDoc;
       if (isSerializedIframe<typeof parent>(parent, mirror)) {
         this.attachDocumentToIframe(
           mutation,
@@ -1895,7 +1908,7 @@ export class Replayer {
     uniqueTextMutations(d.texts).forEach((mutation) => {
       const target = mirror.getNode(mutation.id);
       if (!target) {
-        if (d.removes.find((r) => r.id === mutation.id)) {
+        if (removes.find((r) => r.id === mutation.id)) {
           // no need to warn, element was already removed
           return;
         }
@@ -1915,7 +1928,7 @@ export class Replayer {
     d.attributes.forEach((mutation) => {
       const target = mirror.getNode(mutation.id);
       if (!target) {
-        if (d.removes.find((r) => r.id === mutation.id)) {
+        if (removes.find((r) => r.id === mutation.id)) {
           // no need to warn, element was already removed
           return;
         }
@@ -1990,10 +2003,10 @@ export class Replayer {
               if (styleValues[s] === false) {
                 targetEl.style.removeProperty(s);
               } else if (styleValues[s] instanceof Array) {
-                const svp = styleValues[s] as styleValueWithPriority;
+                const svp = styleValues[s];
                 targetEl.style.setProperty(s, svp[0], svp[1]);
               } else {
-                const svs = styleValues[s] as string;
+                const svs = styleValues[s];
                 targetEl.style.setProperty(s, svs);
               }
             }
@@ -2097,7 +2110,13 @@ export class Replayer {
     else if (data.id)
       styleSheet =
         (this.mirror.getNode(data.id) as HTMLStyleElement)?.sheet || null;
-    if (!styleSheet) return;
+    if (!styleSheet) {
+      if (data.styleId)
+        this.pendingAdoptedStyles.get(data.styleId)?.mutations.push(data);
+
+      return;
+    }
+
     if (data.source === IncrementalSource.StyleSheetRule)
       this.applyStyleSheetRule(data, styleSheet);
     else if (data.source === IncrementalSource.StyleDeclaration)
@@ -2191,45 +2210,74 @@ export class Replayer {
     }
   }
 
+  private createAdoptedStyleSheet(
+    hostWindow: IWindow,
+    styleId: number,
+    rules: styleSheetAddRule[],
+  ) {
+    try {
+      const newStyleSheet = new hostWindow.CSSStyleSheet();
+      this.styleMirror.add(newStyleSheet, styleId);
+      // To reuse the code of applying stylesheet rules
+      this.applyStyleSheetRule(
+        {
+          source: IncrementalSource.StyleSheetRule,
+          adds: rules,
+        },
+        newStyleSheet,
+      );
+    } catch (e) {
+      // In case some browsers don't support constructing StyleSheet.
+    }
+  }
+
   private applyAdoptedStyleSheet(data: adoptedStyleSheetData) {
     const targetHost = this.mirror.getNode(data.id);
-    if (!targetHost) return;
-    // Create StyleSheet objects which will be adopted after.
-    data.styles?.forEach((style) => {
-      let newStyleSheet: CSSStyleSheet | null = null;
-      /**
-       * Constructed StyleSheet can't share across multiple documents.
-       * The replayer has to get the correct host window to recreate a StyleSheetObject.
-       */
-      let hostWindow: IWindow | null = null;
-      if (hasShadowRoot(targetHost))
-        hostWindow = targetHost.ownerDocument?.defaultView || null;
-      else if (targetHost.nodeName === '#document')
-        hostWindow = (targetHost as Document).defaultView;
+    if (!targetHost) {
+      // The host can be gone already (e.g. removed during a virtual DOM seek), but
+      // later hosts may still adopt these styleIds. We can't know their window yet,
+      // so keep the rules and create the sheets once a host adopts them.
+      data.styles?.forEach((style) =>
+        this.pendingAdoptedStyles.set(style.styleId, {
+          rules: style.rules,
+          mutations: [],
+        }),
+      );
+      return;
+    }
 
-      if (!hostWindow) return;
-      try {
-        newStyleSheet = new hostWindow.CSSStyleSheet();
-        this.styleMirror.add(newStyleSheet, style.styleId);
-        // To reuse the code of applying stylesheet rules
-        this.applyStyleSheetRule(
-          {
-            source: IncrementalSource.StyleSheetRule,
-            adds: style.rules,
-          },
-          newStyleSheet,
+    /**
+     * Constructed StyleSheet can't share across multiple documents.
+     * The replayer has to get the correct host window to recreate a StyleSheetObject.
+     */
+    let hostWindow: IWindow | null = null;
+    if (hasShadowRoot(targetHost))
+      hostWindow = targetHost.ownerDocument?.defaultView || null;
+    else if (targetHost.nodeName === '#document')
+      hostWindow = (targetHost as Document).defaultView;
+
+    if (hostWindow) {
+      // Create StyleSheet objects which will be adopted after.
+      for (const style of data.styles || [])
+        this.createAdoptedStyleSheet(hostWindow, style.styleId, style.rules);
+      for (const styleId of data.styleIds) {
+        const pending = this.pendingAdoptedStyles.get(styleId);
+        if (!pending) continue;
+        this.pendingAdoptedStyles.delete(styleId);
+        if (!this.styleMirror.getStyle(styleId))
+          this.createAdoptedStyleSheet(hostWindow, styleId, pending.rules);
+        pending.mutations.forEach((mutation) =>
+          this.applyStyleSheetMutation(mutation),
         );
-      } catch (e) {
-        // In case some browsers don't support constructing StyleSheet.
       }
-    });
+    }
 
     const MAX_RETRY_TIME = 10;
     let count = 0;
     const adoptStyleSheets = (targetHost: Node, styleIds: number[]) => {
       const stylesToAdopt = styleIds
         .map((styleId) => this.styleMirror.getStyle(styleId))
-        .filter((style) => style !== null) as CSSStyleSheet[];
+        .filter((style) => style !== null);
       if (hasShadowRoot(targetHost))
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
         (targetHost as HTMLElement).shadowRoot!.adoptedStyleSheets =
@@ -2441,5 +2489,5 @@ export {
   type SpeedState,
   type PlayerMachineState,
   type SpeedMachineState,
-  playerConfig,
+  type playerConfig,
 };

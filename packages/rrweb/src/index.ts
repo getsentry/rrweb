@@ -15,7 +15,7 @@ export {
   IncrementalSource,
   MouseInteractions,
   ReplayerEvents,
-} from '@sentry-internal/rrweb-types';
+} from '@sentry/rrweb-types';
 
 export type {
   canvasMutationParam,
@@ -24,9 +24,14 @@ export type {
   fullSnapshotEvent,
   incrementalSnapshotEvent,
   inputData,
-} from '@sentry-internal/rrweb-types';
+} from '@sentry/rrweb-types';
 
-export type { recordOptions, ReplayPlugin } from './types';
+export type {
+  recordOptions,
+  ReplayPlugin,
+  OnMutationCallback,
+  OnMutationHelpers,
+} from './types';
 export { deserializeArg } from './replay/canvas/deserialize-args';
 export { addCustomEvent, freezePage, takeFullSnapshot } from './record';
 export type { CanvasManagerConstructorOptions } from './record';

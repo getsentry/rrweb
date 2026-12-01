@@ -1,6 +1,6 @@
 {
-  "name": "@sentry-internal/rrdom",
-  "version": "2.41.0",
+  "name": "@sentry/rrdom",
+  "version": "2.48.1",
   "homepage": "https://github.com/rrweb-io/rrweb/tree/main/packages/rrdom#readme",
   "license": "MIT",
   "type": "module",
@@ -30,28 +30,29 @@
   },
   "scripts": {
     "dev": "vite build --watch",
-    "build": "yarn run check-types && vite build",
+    "build": "pnpm run check-types && vite build",
     "build:tarball": "npm pack",
     "check-types": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepack": "yarn run build",
-    "lint": "yarn eslint src/**/*.ts"
+    "prepack": "pnpm run build"
   },
   "bugs": {
     "url": "https://github.com/rrweb-io/rrweb/issues"
   },
+  "publishConfig": {
+    "access": "public"
+  },
   "devDependencies": {
-    "@sentry-internal/rrweb-types": "2.41.0",
-    "@typescript-eslint/eslint-plugin": "^5.23.0",
-    "@typescript-eslint/parser": "^5.23.0",
-    "eslint": "^8.15.0",
+    "@sentry/rrweb-types": "2.48.1",
+    "jsdom": "^25.0.0",
     "puppeteer": "^24.0.0",
-    "typescript": "^4.9.0",
-    "vite": "^6.4.2",
-    "vite-plugin-dts": "^4.5.4"
+    "typescript": "~7.0.2",
+    "vite": "^6.4.4",
+    "vite-plugin-dts": "^4.5.4",
+    "vitest": "^3.2.6"
   },
   "dependencies": {
-    "@sentry-internal/rrweb-snapshot": "2.41.0"
+    "@sentry/rrweb-snapshot": "2.48.1"
   }
 }

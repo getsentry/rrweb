@@ -1,11 +1,11 @@
+import type { MaskInputOptions, SlimDOMOptions } from '@sentry/rrweb-snapshot';
+import { snapshot, createMirror } from '@sentry/rrweb-snapshot';
+import { getIFrameContentWindow } from '@sentry/rrdom';
 import {
-  snapshot,
-  MaskInputOptions,
-  SlimDOMOptions,
-  createMirror,
-} from '@sentry-internal/rrweb-snapshot';
-import { getIFrameContentWindow } from '@sentry-internal/rrdom';
-import { initObservers, mutationBuffers } from './observer';
+  initObservers,
+  mutationBuffers,
+  forEachMutationBuffer,
+} from './observer';
 import {
   on,
   getWindowWidth,
@@ -16,36 +16,30 @@ import {
   isSerializedIframe,
   isSerializedStylesheet,
   nowTimestamp,
+  runAll,
 } from '../utils';
 import type { recordOptions } from '../types';
-import {
-  EventType,
+import type {
   eventWithoutTime,
   eventWithTime,
-  IncrementalSource,
   listenerHandler,
   mutationCallbackParam,
   scrollCallback,
   canvasMutationParam,
   adoptedStyleSheetParam,
   IWindow,
-} from '@sentry-internal/rrweb-types';
+} from '@sentry/rrweb-types';
+import { EventType, IncrementalSource } from '@sentry/rrweb-types';
 import type { CrossOriginIframeMessageEventContent } from '../types';
-import {
-  IframeManager,
-  IframeManagerInterface,
-  IframeManagerNoop,
-} from './iframe-manager';
-import {
-  ShadowDomManager,
-  ShadowDomManagerInterface,
-  ShadowDomManagerNoop,
-} from './shadow-dom-manager';
-import {
+import type { IframeManagerInterface } from './iframe-manager';
+import { IframeManager, IframeManagerNoop } from './iframe-manager';
+import type { ShadowDomManagerInterface } from './shadow-dom-manager';
+import { ShadowDomManager, ShadowDomManagerNoop } from './shadow-dom-manager';
+import type {
   CanvasManagerConstructorOptions,
   CanvasManagerInterface,
-  CanvasManagerNoop,
 } from './observers/canvas/canvas-manager';
+import { CanvasManagerNoop } from './observers/canvas/canvas-manager';
 import { StylesheetManager } from './stylesheet-manager';
 import ProcessedNodeManager from './processed-node-manager';
 import {
@@ -180,14 +174,15 @@ function record<T = eventWithTime>(
           time: true,
           url: true,
           week: true,
+          hidden: true,
           textarea: true,
           select: true,
           radio: true,
           checkbox: true,
         }
       : _maskInputOptions !== undefined
-      ? _maskInputOptions
-      : {};
+        ? _maskInputOptions
+        : {};
 
   const slimDOMOptions: SlimDOMOptions =
     _slimDOMOptions === true || _slimDOMOptions === 'all'
@@ -206,13 +201,14 @@ function record<T = eventWithTime>(
           headMetaDescKeywords: _slimDOMOptions === 'all',
         }
       : _slimDOMOptions
-      ? _slimDOMOptions
-      : {};
+        ? _slimDOMOptions
+        : {};
 
   polyfill();
 
-  let lastFullSnapshotEvent: eventWithTime;
+  let lastFullSnapshotTimestamp = 0;
   let incrementalSnapshotCount = 0;
+  let failedSnapshotCount = 0;
 
   const eventProcessor = (e: eventWithTime): T => {
     for (const plugin of plugins || []) {
@@ -242,7 +238,7 @@ function record<T = eventWithTime>(
     ) {
       // we've got a user initiated event so first we need to apply
       // all DOM changes that have been buffering during paused state
-      mutationBuffers.forEach((buf) => buf.unfreeze());
+      forEachMutationBuffer((buf) => buf.unfreeze());
     }
 
     if (inEmittingFrame) {
@@ -258,8 +254,9 @@ function record<T = eventWithTime>(
     }
 
     if (e.type === EventType.FullSnapshot) {
-      lastFullSnapshotEvent = e;
+      lastFullSnapshotTimestamp = e.timestamp;
       incrementalSnapshotCount = 0;
+      failedSnapshotCount = 0;
     } else if (e.type === EventType.IncrementalSnapshot) {
       // attach iframe should be considered as full snapshot
       if (
@@ -274,8 +271,8 @@ function record<T = eventWithTime>(
         checkoutEveryNth && incrementalSnapshotCount >= checkoutEveryNth;
       const exceedTime =
         checkoutEveryNms &&
-        lastFullSnapshotEvent &&
-        e.timestamp - lastFullSnapshotEvent.timestamp > checkoutEveryNms;
+        lastFullSnapshotTimestamp &&
+        e.timestamp - lastFullSnapshotTimestamp > checkoutEveryNms;
       if (exceedCount || exceedTime) {
         takeFullSnapshot(true);
       }
@@ -431,82 +428,106 @@ function record<T = eventWithTime>(
 
     shadowDomManager.init();
 
-    mutationBuffers.forEach((buf) => buf.lock()); // don't allow any mirror modifications during snapshotting
-    const node = snapshot(document, {
-      mirror,
-      blockClass,
-      blockSelector,
-      unblockSelector,
-      maskAllText,
-      maskTextClass,
-      unmaskTextClass,
-      maskTextSelector,
-      unmaskTextSelector,
-      inlineStylesheet,
-      maskAllInputs: maskInputOptions,
-      maskAttributeFn,
-      maskInputFn,
-      maskTextFn,
-      slimDOM: slimDOMOptions,
-      dataURLOptions,
-      recordCanvas,
-      inlineImages,
-      onSerialize: (n) => {
-        if (isSerializedIframe(n, mirror)) {
-          iframeManager.addIframe(n as HTMLIFrameElement);
-        }
-        if (isSerializedStylesheet(n, mirror)) {
-          stylesheetManager.trackLinkElement(n as HTMLLinkElement);
-        }
-        if (hasShadowRoot(n)) {
-          shadowDomManager.addShadowRoot(n.shadowRoot, document);
-        }
-      },
-      onIframeLoad: (iframe, childSn) => {
-        iframeManager.attachIframe(iframe, childSn);
-        const contentWindow = getIFrameContentWindow(iframe);
-        if (contentWindow) {
-          canvasManager.addWindow(contentWindow as IWindow);
-        }
-        shadowDomManager.observeAttachShadow(iframe);
-      },
-      onStylesheetLoad: (linkEl, childSn) => {
-        stylesheetManager.attachLinkElement(linkEl, childSn);
-      },
-      onBlockedImageLoad: (_imageEl, serializedNode, { width, height }) => {
-        wrappedMutationEmit({
-          adds: [],
-          removes: [],
-          texts: [],
-          attributes: [
-            {
-              id: serializedNode.id,
-              attributes: {
-                style: {
-                  width: `${width}px`,
-                  height: `${height}px`,
+    forEachMutationBuffer((buf) => buf.lock()); // don't allow any mirror modifications during snapshotting
+    let snapshotEmitted = false;
+    try {
+      const node = snapshot(document, {
+        mirror,
+        blockClass,
+        blockSelector,
+        unblockSelector,
+        maskAllText,
+        maskTextClass,
+        unmaskTextClass,
+        maskTextSelector,
+        unmaskTextSelector,
+        inlineStylesheet,
+        maskAllInputs: maskInputOptions,
+        maskAttributeFn,
+        maskInputFn,
+        maskTextFn,
+        slimDOM: slimDOMOptions,
+        dataURLOptions,
+        recordCanvas,
+        inlineImages,
+        onSerialize: (n) => {
+          if (isSerializedIframe(n, mirror)) {
+            iframeManager.addIframe(n as HTMLIFrameElement);
+          }
+          if (isSerializedStylesheet(n, mirror)) {
+            stylesheetManager.trackLinkElement(n as HTMLLinkElement);
+          }
+          if (hasShadowRoot(n)) {
+            shadowDomManager.addShadowRoot(n.shadowRoot, document);
+          }
+        },
+        onIframeLoad: (iframe, childSn) => {
+          iframeManager.attachIframe(iframe, childSn);
+          const contentWindow = getIFrameContentWindow(iframe);
+          if (contentWindow) {
+            canvasManager.addWindow(contentWindow as IWindow);
+          }
+          shadowDomManager.observeAttachShadow(iframe);
+        },
+        onStylesheetLoad: (linkEl, childSn) => {
+          stylesheetManager.attachLinkElement(linkEl, childSn);
+        },
+        onBlockedImageLoad: (_imageEl, serializedNode, { width, height }) => {
+          wrappedMutationEmit({
+            adds: [],
+            removes: [],
+            texts: [],
+            attributes: [
+              {
+                id: serializedNode.id,
+                attributes: {
+                  style: {
+                    width: `${width}px`,
+                    height: `${height}px`,
+                  },
                 },
               },
-            },
-          ],
-        });
-      },
-      keepIframeSrcFn,
-      ignoreCSSAttributes,
-    });
+            ],
+          });
+        },
+        keepIframeSrcFn,
+        ignoreCSSAttributes,
+      });
 
-    if (!node) {
-      return console.warn('Failed to snapshot the document');
+      if (!node) {
+        return console.warn('Failed to snapshot the document');
+      }
+
+      wrappedEmit({
+        type: EventType.FullSnapshot,
+        data: {
+          node,
+          initialOffset: getWindowScroll(window),
+        },
+      });
+      snapshotEmitted = true;
+    } finally {
+      if (!snapshotEmitted) {
+        // Retry soon, so the consumer is not left long without a
+        // full snapshot. Double the wait on each failure in a row,
+        // up to checkoutEveryNms, so a failure that repeats does
+        // not serialize the document on every event.
+        failedSnapshotCount++;
+        if (checkoutEveryNms) {
+          const retryDelay = Math.min(
+            1000 * 2 ** (failedSnapshotCount - 1),
+            checkoutEveryNms,
+          );
+          lastFullSnapshotTimestamp =
+            nowTimestamp() - checkoutEveryNms + retryDelay;
+        }
+        incrementalSnapshotCount = 0;
+      }
+      // generate & emit any mutations that happened during
+      // snapshotting, as can now apply against the newly built
+      // mirror
+      forEachMutationBuffer((buf) => buf.unlock());
     }
-
-    wrappedEmit({
-      type: EventType.FullSnapshot,
-      data: {
-        node,
-        initialOffset: getWindowScroll(window),
-      },
-    });
-    mutationBuffers.forEach((buf) => buf.unlock()); // generate & emit any mutations that happened during snapshotting, as can now apply against the newly built mirror
 
     // Some old browsers don't support adoptedStyleSheets.
     if (document.adoptedStyleSheets && document.adoptedStyleSheets.length > 0)
@@ -704,10 +725,16 @@ function record<T = eventWithTime>(
       );
     }
     return () => {
-      handlers.forEach((h) => h());
-      processedNodeManager.destroy();
-      _takeFullSnapshot = undefined;
-      unregisterErrorHandler();
+      const errors = runAll([
+        ...handlers,
+        () => processedNodeManager.destroy(),
+        () => {
+          _takeFullSnapshot = undefined;
+        },
+        unregisterErrorHandler,
+      ]);
+      // Rethrow so the caller still learns that stopping failed.
+      if (errors.length > 0) throw errors[0];
     };
   } catch (error) {
     // TODO: handle internal error
@@ -729,7 +756,7 @@ export function addCustomEvent<T>(tag: string, payload: T) {
 }
 
 export function freezePage() {
-  mutationBuffers.forEach((buf) => buf.freeze());
+  forEachMutationBuffer((buf) => buf.freeze());
 }
 
 export function takeFullSnapshot(isCheckout?: boolean) {

@@ -2,9 +2,10 @@ import type {
   listenerHandler,
   RecordPlugin,
   IWindow,
-} from '@sentry-internal/rrweb-types';
-import { utils } from '@sentry-internal/rrweb';
-import { ErrorStackParser, StackFrame } from './error-stack-parser';
+} from '@sentry/rrweb-types';
+import { utils } from '@sentry/rrweb';
+import type { StackFrame } from './error-stack-parser';
+import { ErrorStackParser } from './error-stack-parser';
 import { stringify } from './stringify';
 
 export type StringifyOptions = {

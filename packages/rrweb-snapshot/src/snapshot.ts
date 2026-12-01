@@ -1,7 +1,6 @@
-import {
+import type {
   serializedNode,
   serializedNodeWithId,
-  NodeType,
   attributes,
   MaskInputOptions,
   SlimDOMOptions,
@@ -13,6 +12,7 @@ import {
   serializedElementNodeWithId,
   MaskAttributeFn,
 } from './types';
+import { NodeType } from './types';
 import {
   Mirror,
   is2DCanvasBlank,
@@ -350,7 +350,7 @@ export function _isBlockedElement(
         return true;
       }
     } else {
-      for (let eIndex = element.classList.length; eIndex--; ) {
+      for (let eIndex = element.classList.length; eIndex--;) {
         const className = element.classList[eIndex];
         if (blockClass.test(className)) {
           return true;
@@ -368,7 +368,7 @@ export function _isBlockedElement(
 }
 
 function elementClassMatchesRegex(el: HTMLElement, regex: RegExp): boolean {
-  for (let eIndex = el.classList.length; eIndex--; ) {
+  for (let eIndex = el.classList.length; eIndex--;) {
     const className = el.classList[eIndex];
     if (regex.test(className)) {
       return true;
@@ -402,6 +402,12 @@ export function distanceToMatch(
   distance = 0,
 ): number {
   if (!node) return -1;
+  // Masking and blocking configured on a shadow host has to apply to that host's
+  // shadow content, so step from a shadow root onto its host rather than stopping
+  // at the boundary.
+  if (isShadowRoot(node)) {
+    return distanceToMatch(node.host, matchPredicate, limit, distance + 1);
+  }
   if (node.nodeType !== node.ELEMENT_NODE) return -1;
   if (distance > limit) return -1;
   if (matchPredicate(node)) return distance;
@@ -507,8 +513,8 @@ export function needMaskingText(
         ? maskDistance <= unmaskDistance
         : true
       : unmaskDistance >= 0
-      ? false
-      : !!maskAllText;
+        ? false
+        : !!maskAllText;
   } catch (e) {
     //
   }
@@ -761,7 +767,7 @@ function serializeTextNode(
   // The parent node may not be a html element which has a tagName attribute.
   // So just let it be undefined which is ok in this use case.
   const parentTagName = n.parentNode && (n.parentNode as HTMLElement).tagName;
-  let textContent = n.textContent;
+  let textContent: string | null = n.textContent;
   const isStyle = parentTagName === 'STYLE' ? true : undefined;
   const isScript = parentTagName === 'SCRIPT' ? true : undefined;
   const isTextarea = parentTagName === 'TEXTAREA' ? true : undefined;
@@ -839,6 +845,8 @@ function serializeTextNode(
     rootId,
   };
 }
+
+const warnedTaintedCanvases = new WeakSet<HTMLCanvasElement>();
 
 function serializeElementNode(
   n: HTMLElement,
@@ -960,7 +968,9 @@ function serializeElementNode(
     const type = getInputType(el);
     const value = getInputValue(el, toUpperCase(tagName), type);
     const checked = (el as HTMLInputElement).checked;
-    if (type !== 'submit' && type !== 'button' && value) {
+    // An empty live value must still overwrite the `value` attribute copied above,
+    // otherwise a cleared field leaks its unmasked default value.
+    if (type !== 'submit' && type !== 'button' && (value || attributes.value)) {
       const forceMask = needMaskingText(
         el,
         maskTextClass,
@@ -996,33 +1006,49 @@ function serializeElementNode(
   }
   // canvas image data
   if (tagName === 'canvas' && recordCanvas) {
-    if ((n as ICanvas).__context === '2d') {
-      // only record this on 2d canvas
-      if (!is2DCanvasBlank(n as HTMLCanvasElement)) {
-        attributes.rr_dataURL = (n as HTMLCanvasElement).toDataURL(
+    // A canvas is "tainted" once something from another origin is drawn onto
+    // it without CORS approval, e.g. drawImage() with an <img>, <video>, or
+    // ImageBitmap that was loaded without a crossorigin attribute or served
+    // without Access-Control-Allow-Origin. Browser extensions can also inject
+    // canvases with extension-origin content. Reading a tainted canvas with
+    // getImageData() or toDataURL() throws a SecurityError. Skip this canvas's
+    // pixels instead of failing the whole snapshot.
+    try {
+      if ((n as ICanvas).__context === '2d') {
+        // only record this on 2d canvas
+        if (!is2DCanvasBlank(n as HTMLCanvasElement)) {
+          attributes.rr_dataURL = (n as HTMLCanvasElement).toDataURL(
+            dataURLOptions.type,
+            dataURLOptions.quality,
+          );
+        }
+      } else if (!('__context' in n)) {
+        // context is unknown, better not call getContext to trigger it
+        const canvasDataURL = (n as HTMLCanvasElement).toDataURL(
           dataURLOptions.type,
           dataURLOptions.quality,
         );
+
+        // create blank canvas of same dimensions
+        const blankCanvas = doc.createElement('canvas');
+        blankCanvas.width = (n as HTMLCanvasElement).width;
+        blankCanvas.height = (n as HTMLCanvasElement).height;
+        const blankCanvasDataURL = blankCanvas.toDataURL(
+          dataURLOptions.type,
+          dataURLOptions.quality,
+        );
+
+        // no need to save dataURL if it's the same as blank canvas
+        if (canvasDataURL !== blankCanvasDataURL) {
+          attributes.rr_dataURL = canvasDataURL;
+        }
       }
-    } else if (!('__context' in n)) {
-      // context is unknown, better not call getContext to trigger it
-      const canvasDataURL = (n as HTMLCanvasElement).toDataURL(
-        dataURLOptions.type,
-        dataURLOptions.quality,
-      );
-
-      // create blank canvas of same dimensions
-      const blankCanvas = doc.createElement('canvas');
-      blankCanvas.width = (n as HTMLCanvasElement).width;
-      blankCanvas.height = (n as HTMLCanvasElement).height;
-      const blankCanvasDataURL = blankCanvas.toDataURL(
-        dataURLOptions.type,
-        dataURLOptions.quality,
-      );
-
-      // no need to save dataURL if it's the same as blank canvas
-      if (canvasDataURL !== blankCanvasDataURL) {
-        attributes.rr_dataURL = canvasDataURL;
+    } catch (err) {
+      // Snapshots re-serialize every canvas on each checkout, so a tainted
+      // canvas would otherwise log on every one.
+      if (!warnedTaintedCanvases.has(n as HTMLCanvasElement)) {
+        warnedTaintedCanvases.add(n as HTMLCanvasElement);
+        console.warn(`Cannot record canvas pixels! Error: ${err as string}`);
       }
     }
   }
@@ -1049,8 +1075,7 @@ function serializeElementNode(
       } catch (err) {
         if (image.crossOrigin !== 'anonymous') {
           image.crossOrigin = 'anonymous';
-          if (image.complete && image.naturalWidth !== 0)
-            recordInlineImage(); // too early due to image reload
+          if (image.complete && image.naturalWidth !== 0) recordInlineImage(); // too early due to image reload
           else image.addEventListener('load', recordInlineImage);
           return;
         } else {
@@ -1122,7 +1147,7 @@ function serializeElementNode(
     tagName,
     attributes,
     childNodes: [],
-    isSVG: isSVGElement(n as Element) || undefined,
+    isSVG: isSVGElement(n) || undefined,
     needBlock,
     rootId,
     isCustom: isCustomElement,
@@ -1676,12 +1701,13 @@ function snapshot(
           time: true,
           url: true,
           week: true,
+          hidden: true,
           textarea: true,
           select: true,
         }
       : maskAllInputs === false
-      ? {}
-      : maskAllInputs;
+        ? {}
+        : maskAllInputs;
   const slimDOMOptions: SlimDOMOptions =
     slimDOM === true || slimDOM === 'all'
       ? // if true: set of sensible options that should not throw away any information
@@ -1698,8 +1724,8 @@ function snapshot(
           headMetaVerification: true,
         }
       : slimDOM === false
-      ? {}
-      : slimDOM;
+        ? {}
+        : slimDOM;
   return serializeNodeWithId(n, {
     doc: n,
     mirror,

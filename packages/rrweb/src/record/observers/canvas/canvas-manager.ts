@@ -1,8 +1,4 @@
-import type {
-  ICanvas,
-  Mirror,
-  DataURLOptions,
-} from '@sentry-internal/rrweb-snapshot';
+import type { Mirror, DataURLOptions } from '@sentry/rrweb-snapshot';
 import type {
   blockClass,
   canvasManagerMutationCallback,
@@ -11,15 +7,15 @@ import type {
   canvasMutationWithType,
   IWindow,
   listenerHandler,
-  CanvasArg,
   ImageBitmapDataURLWorkerResponse,
-} from '@sentry-internal/rrweb-types';
+} from '@sentry/rrweb-types';
 import { isBlocked, onRequestAnimationFrame } from '../../../utils';
-import { CanvasContext } from '@sentry-internal/rrweb-types';
+import { CanvasContext } from '@sentry/rrweb-types';
 import initCanvas2DMutationObserver from './2d';
+import initCanvas2DDrawObserver, { type LastDrawnCanvas } from './2d-draw';
 import initCanvasContextObserver from './canvas';
 import initCanvasWebGLMutationObserver from './webgl';
-import { getImageBitmapDataUrlWorkerURL } from '@sentry-internal/rrweb-worker';
+import { getImageBitmapDataUrlWorkerURL } from '@sentry/rrweb-worker';
 import { callbackWrapper, registerErrorHandler } from '../../error-handler';
 import type { ErrorHandler } from '../../../types';
 
@@ -59,6 +55,7 @@ export interface CanvasManagerConstructorOptions {
   dataURLOptions: DataURLOptions;
   errorHandler?: ErrorHandler;
   sampling?: 'all' | number;
+  getTrustedScriptURL?: (url: string) => string;
 }
 
 export class CanvasManagerNoop implements CanvasManagerInterface {
@@ -112,6 +109,18 @@ export class CanvasManager implements CanvasManagerInterface {
   private worker: Worker | null = null;
 
   private lastSnapshotTime = 0;
+
+  // Only holds canvases drawn to through a patched 2D context. Others (WebGL,
+  // or drawn to before recording started) can change without us noticing, so
+  // they are always snapshotted.
+  private canvas2DState = new WeakMap<
+    HTMLCanvasElement,
+    { dirty: boolean; width: number; height: number }
+  >();
+
+  // Shared with the draw observers so repeated draws to the same canvas skip
+  // the `canvas2DState` lookup. Reset whenever a dirty flag is cleared.
+  private lastDrawnCanvas: LastDrawnCanvas = { canvas: null };
 
   public reset() {
     this.pendingCanvasMutations.clear();
@@ -220,8 +229,25 @@ export class CanvasManager implements CanvasManagerInterface {
           unblockSelector,
           true,
         );
+        const canvas2DDrawReset = initCanvas2DDrawObserver(
+          (canvas) => {
+            const state = this.canvas2DState.get(canvas);
+            if (state) {
+              state.dirty = true;
+            } else {
+              this.canvas2DState.set(canvas, {
+                dirty: true,
+                width: 0,
+                height: 0,
+              });
+            }
+          },
+          this.lastDrawnCanvas,
+          win,
+        );
         this.restoreHandlers.push(() => {
           canvasContextReset();
+          canvas2DDrawReset();
         });
       }
     })();
@@ -242,16 +268,20 @@ export class CanvasManager implements CanvasManagerInterface {
     options?: SnapshotOptions,
   ): void {
     if (options?.skipRequestAnimationFrame) {
-      this.takeSnapshot(performance.now(), true, canvasElement);
+      this.takeSnapshot(performance.now(), canvasElement);
       return;
     }
     onRequestAnimationFrame((timestamp) =>
-      this.takeSnapshot(timestamp, true, canvasElement),
+      this.takeSnapshot(timestamp, canvasElement),
     );
   }
 
   private initFPSWorker(): Worker {
-    const worker = new Worker(getImageBitmapDataUrlWorkerURL());
+    const { getTrustedScriptURL } = this.options;
+    const workerUrl = getImageBitmapDataUrlWorkerURL();
+    const worker = new Worker(
+      getTrustedScriptURL ? getTrustedScriptURL(workerUrl) : workerUrl,
+    );
     worker.onmessage = (e) => {
       const data = e.data as ImageBitmapDataURLWorkerResponse;
       const { id } = data;
@@ -280,7 +310,7 @@ export class CanvasManager implements CanvasManagerInterface {
                     type,
                   },
                 ],
-              } as CanvasArg,
+              },
               0,
               0,
               // The below args are needed if we enforce a max size, we want to
@@ -321,7 +351,7 @@ export class CanvasManager implements CanvasManagerInterface {
     }
 
     const rafCallback = (timestamp: DOMHighResTimeStamp) => {
-      this.takeSnapshot(timestamp, false);
+      this.takeSnapshot(timestamp, undefined, true);
       rafId = onRequestAnimationFrame(rafCallback);
     };
 
@@ -424,12 +454,16 @@ export class CanvasManager implements CanvasManagerInterface {
   /**
    * Takes a snapshot of the provided canvas element, or will search all windows/shadow roots for canvases. Will self-throttle based on `options.sampling`.
    *
+   * With `skipUnchanged`, canvases that are hidden or were neither drawn to nor
+   * resized since their last snapshot are skipped. Only the sampling loop sets
+   * it: it samples again later, while a manual `snapshot()` does not.
+   *
    * @returns `true` if the snapshot was taken, `false` if it was throttled.
    */
   private takeSnapshot(
     timestamp: DOMHighResTimeStamp,
-    isManualSnapshot: boolean,
     canvasElement?: HTMLCanvasElement,
+    skipUnchanged = false,
   ) {
     const {
       sampling,
@@ -458,6 +492,14 @@ export class CanvasManager implements CanvasManagerInterface {
     canvases.forEach((canvas) => {
       const id = this.mirror.getId(canvas);
 
+      // Resizing to 0 clears the canvas, which restoring the old size would otherwise hide.
+      if (!canvas.width || !canvas.height) {
+        const state = this.canvas2DState.get(canvas);
+        if (state) {
+          state.dirty = true;
+        }
+      }
+
       // Check if canvas is valid and not already being processed
       if (
         !this.mirror.hasNode(canvas) ||
@@ -468,29 +510,45 @@ export class CanvasManager implements CanvasManagerInterface {
         return;
       }
 
-      this.snapshotInProgressMap.set(id, true);
+      if (skipUnchanged) {
+        // Hidden canvases are not shown in the replay either; if they changed,
+        // they are picked up once they are shown again.
+        if (
+          typeof canvas.checkVisibility === 'function' &&
+          !canvas.checkVisibility()
+        ) {
+          return;
+        }
 
-      // Handle WebGL context preservation
-      if (
-        !isManualSnapshot &&
-        ['webgl', 'webgl2'].includes((canvas as ICanvas).__context)
-      ) {
-        const context = canvas.getContext((canvas as ICanvas).__context) as
-          | WebGLRenderingContext
-          | WebGL2RenderingContext
-          | null;
-
-        if (context?.getContextAttributes()?.preserveDrawingBuffer === false) {
-          // Hack to load canvas back into memory so `createImageBitmap` can grab it's contents.
-          // Context: https://twitter.com/Juice10/status/1499775271758704643
-          // Preferably we set `preserveDrawingBuffer` to true, but that's not always possible,
-          // especially when canvas is loaded before rrweb.
-          // This hack can wipe the background color of the canvas in the (unlikely) event that
-          // the canvas background was changed but clear was not called directly afterwards.
-          // Example of this hack having negative side effect: https://visgl.github.io/react-map-gl/examples/layers
-          context.clear(context.COLOR_BUFFER_BIT);
+        const state = this.canvas2DState.get(canvas);
+        if (state) {
+          // Resizing clears a canvas, so it counts as a change even without a draw.
+          if (
+            !state.dirty &&
+            state.width === canvas.width &&
+            state.height === canvas.height
+          ) {
+            return;
+          }
+          state.dirty = false;
+          if (this.lastDrawnCanvas.canvas === canvas) {
+            this.lastDrawnCanvas.canvas = null;
+          }
+          state.width = canvas.width;
+          state.height = canvas.height;
         }
       }
+
+      this.snapshotInProgressMap.set(id, true);
+
+      // Note: we intentionally do NOT clear the WebGL color buffer here to force
+      // the drawing buffer back into memory. Doing so wipes the application's own
+      // live canvas on every snapshot, which for on-demand-rendered canvases
+      // (maps, 3D viewers, charts) causes visible blinking. Buffer preservation
+      // is handled by forcing `preserveDrawingBuffer: true` in the getContext
+      // patch; when that is not possible, a blank snapshot is preferable to
+      // corrupting the host application's rendering.
+      // See: https://github.com/getsentry/sentry-javascript/issues/20178
 
       createImageBitmap(canvas)
         .then((bitmap) => {
@@ -509,6 +567,10 @@ export class CanvasManager implements CanvasManagerInterface {
         .catch((error) => {
           callbackWrapper(() => {
             this.snapshotInProgressMap.delete(id);
+            const state = this.canvas2DState.get(canvas);
+            if (state) {
+              state.dirty = true;
+            }
             throw error;
           })();
         });

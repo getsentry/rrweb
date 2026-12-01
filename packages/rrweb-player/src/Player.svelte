@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { Replayer } from '@sentry-internal/rrweb';
-  import { unpack } from '@sentry-internal/rrweb-packer';
-  import type { eventWithTime } from '@sentry-internal/rrweb-types';
+  import { Replayer } from '@sentry/rrweb';
+  import { unpack } from '@sentry/rrweb-packer';
+  import type { eventWithTime } from '@sentry/rrweb-types';
   import {
     inlineCss,
     openFullscreen,
@@ -113,6 +113,7 @@
           uiEventListeners[event] = [];
         }
         uiEventListeners[event].push(handler);
+        break;
       default:
         break;
     }
@@ -229,7 +230,7 @@
 
 <style>
   :global {
-    @import '@sentry-internal/rrweb/dist/style.css';
+    @import '@sentry/rrweb/dist/style.css';
 
     .rr-player {
       position: relative;

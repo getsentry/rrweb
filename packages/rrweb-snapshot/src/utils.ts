@@ -1,4 +1,4 @@
-import {
+import type {
   idNodeMap,
   MaskInputFn,
   MaskInputOptions,
@@ -6,12 +6,12 @@ import {
   IMirror,
   serializedNodeWithId,
   serializedNode,
-  NodeType,
   documentNode,
   documentTypeNode,
   textNode,
   elementNode,
 } from './types';
+import { NodeType } from './types';
 
 export function isElement(n: Node): n is Element {
   return n.nodeType === n.ELEMENT_NODE;
@@ -211,9 +211,11 @@ export class Mirror implements IMirror<Node> {
     this.idNodeMap.delete(id);
 
     if (n.childNodes) {
-      n.childNodes.forEach((childNode) =>
-        this.removeNodeFromMap(childNode as unknown as Node),
-      );
+      n.childNodes.forEach((childNode) => this.removeNodeFromMap(childNode));
+    }
+
+    if (isElement(n) && n.shadowRoot) {
+      this.removeNodeFromMap(n.shadowRoot);
     }
   }
   has(id: number): boolean {
@@ -264,10 +266,10 @@ export function shouldMaskInput({
   }
   return Boolean(
     maskInputOptions[tagName.toLowerCase() as keyof MaskInputOptions] ||
-      (type && maskInputOptions[type as keyof MaskInputOptions]) ||
-      type === 'password' ||
-      // Default to "text" option for inputs without a "type" attribute defined
-      (tagName === 'INPUT' && !type && maskInputOptions['text']),
+    (type && maskInputOptions[type as keyof MaskInputOptions]) ||
+    type === 'password' ||
+    // Default to "text" option for inputs without a "type" attribute defined
+    (tagName === 'INPUT' && !type && maskInputOptions['text']),
   );
 }
 
@@ -383,9 +385,9 @@ export function getInputType(element: HTMLElement): Lowercase<string> | null {
   return element.hasAttribute('data-rr-is-password')
     ? 'password'
     : type
-    ? // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-      toLowerCase(type)
-    : null;
+      ? // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
+        toLowerCase(type)
+      : null;
 }
 
 export function getInputValue(
@@ -450,8 +452,12 @@ function getImplementation<T extends keyof CacheableImplementations>(
     return cached;
   }
 
+  type AnyFn = (...args: unknown[]) => unknown;
+
+  const windowImpl = (window[name] as AnyFn).bind(window);
+  let impl = windowImpl;
+
   const document = window.document;
-  let impl = window[name] as CacheableImplementations[T];
   if (document && typeof document.createElement === 'function') {
     try {
       const sandbox = document.createElement('iframe');
@@ -459,9 +465,20 @@ function getImplementation<T extends keyof CacheableImplementations>(
       document.head.appendChild(sandbox);
       const contentWindow = sandbox.contentWindow;
       if (contentWindow && contentWindow[name]) {
-        impl =
-          // eslint-disable-next-line @typescript-eslint/unbound-method
-          contentWindow[name] as CacheableImplementations[T];
+        const sandboxImpl = (contentWindow[name] as AnyFn).bind(window);
+
+        // The implementation taken from the (since removed) sandbox iframe can throw when called,
+        // e.g. Firefox sometimes throws `NS_ERROR_NOT_INITIALIZED`. In that case, fall back to
+        // (and cache) the window's own implementation.
+        impl = (...args) => {
+          try {
+            return sandboxImpl(...args);
+          } catch {
+            cachedImplementations[name] =
+              windowImpl as CacheableImplementations[T];
+            return windowImpl(...args);
+          }
+        };
       }
       document.head.removeChild(sandbox);
     } catch (e) {
@@ -469,9 +486,7 @@ function getImplementation<T extends keyof CacheableImplementations>(
     }
   }
 
-  return (cachedImplementations[name] = impl.bind(
-    window,
-  ) as CacheableImplementations[T]);
+  return (cachedImplementations[name] = impl as CacheableImplementations[T]);
 }
 
 export function onRequestAnimationFrame(

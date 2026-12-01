@@ -2,13 +2,14 @@
  * @vitest-environment jsdom
  */
 import { JSDOM } from 'jsdom';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import {
   absoluteToStylesheet,
   serializeNodeWithId,
   transformAttribute,
   _isBlockedElement,
   needMaskingText,
+  cleanupSnapshot,
 } from '../src/snapshot';
 import snapshot from '../src/snapshot';
 import { serializedNodeWithId, NodeType } from '../src/types';
@@ -550,6 +551,141 @@ describe('needMaskingText', () => {
     ).toEqual(false);
   });
 
+  describe('shadow DOM', () => {
+    const renderShadowHost = (
+      hostHtml: string,
+      shadowHtml: string,
+    ): ShadowRoot => {
+      const host = render(hostHtml);
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      shadowRoot.innerHTML = shadowHtml;
+      return shadowRoot;
+    };
+
+    it('should mask if the masking selector is matched on the shadow host', () => {
+      const shadowRoot = renderShadowHost(
+        `<div class='foo'></div>`,
+        `<span>Lorem ipsum</span>`,
+      );
+      expect(
+        needMaskingText(
+          shadowRoot.querySelector('span')!,
+          'maskmask',
+          '.foo',
+          'unmaskmask',
+          null,
+          false,
+        ),
+      ).toEqual(true);
+    });
+
+    it('should mask if the masking class is matched on the shadow host', () => {
+      const shadowRoot = renderShadowHost(
+        `<div class='foo maskmask'></div>`,
+        `<p><span>Lorem ipsum</span></p>`,
+      );
+      expect(
+        needMaskingText(
+          shadowRoot.querySelector('span')!,
+          'maskmask',
+          null,
+          'unmaskmask',
+          null,
+          false,
+        ),
+      ).toEqual(true);
+    });
+
+    it('should mask if the masking selector is matched on an ancestor of the shadow host', () => {
+      const el = render(`<div class='foo'><div class='host'></div></div>`);
+      const shadowRoot = el
+        .querySelector('.host')!
+        .attachShadow({ mode: 'open' });
+      shadowRoot.innerHTML = `<span>Lorem ipsum</span>`;
+      expect(
+        needMaskingText(
+          shadowRoot.querySelector('span')!,
+          'maskmask',
+          '.foo',
+          'unmaskmask',
+          null,
+          false,
+        ),
+      ).toEqual(true);
+    });
+
+    it('should mask if the masking selector is matched on an outer shadow host', () => {
+      const outerShadowRoot = renderShadowHost(
+        `<div class='foo'></div>`,
+        `<div class='inner-host'></div>`,
+      );
+      const innerShadowRoot = outerShadowRoot
+        .querySelector('.inner-host')!
+        .attachShadow({ mode: 'open' });
+      innerShadowRoot.innerHTML = `<span>Lorem ipsum</span>`;
+      expect(
+        needMaskingText(
+          innerShadowRoot.querySelector('span')!,
+          'maskmask',
+          '.foo',
+          'unmaskmask',
+          null,
+          false,
+        ),
+      ).toEqual(true);
+    });
+
+    it('should not mask if the unmasking selector is matched inside the shadow root', () => {
+      const shadowRoot = renderShadowHost(
+        `<div class='foo'></div>`,
+        `<div class='bar'><span>Lorem ipsum</span></div>`,
+      );
+      expect(
+        needMaskingText(
+          shadowRoot.querySelector('span')!,
+          'maskmask',
+          '.foo',
+          'unmaskmask',
+          '.bar',
+          false,
+        ),
+      ).toEqual(false);
+    });
+
+    it('should not mask if the unmasking selector is matched on the shadow host', () => {
+      const shadowRoot = renderShadowHost(
+        `<div class='foo'></div>`,
+        `<span>Lorem ipsum</span>`,
+      );
+      expect(
+        needMaskingText(
+          shadowRoot.querySelector('span')!,
+          'maskmask',
+          null,
+          'unmaskmask',
+          '.foo',
+          true,
+        ),
+      ).toEqual(false);
+    });
+
+    it('should not cross a closed shadow root', () => {
+      const host = render(`<div class='foo'></div>`);
+      const shadowRoot = host.attachShadow({ mode: 'closed' });
+      shadowRoot.innerHTML = `<span>Lorem ipsum</span>`;
+      expect(
+        needMaskingText(
+          shadowRoot.querySelector('span')!,
+          'maskmask',
+          '.foo',
+          'unmaskmask',
+          null,
+          false,
+        ),
+      ).toEqual(false);
+    });
+  });
+
   describe('enforced masking', () => {
     it.each([
       'current-password',
@@ -605,11 +741,65 @@ describe('jsdom snapshot', () => {
   });
 });
 
+describe('cleared input values', () => {
+  const serializeClearedInput = (
+    html: string,
+    options: Parameters<typeof snapshot>[1],
+  ) => {
+    document.write(html);
+    const input = document.querySelector('input')!;
+    input.value = '';
+    const mirror = new Mirror();
+    snapshot(document, { ...options, mirror });
+    return mirror.getMeta(input);
+  };
+
+  it('does not record the default value of a cleared text input', () => {
+    expect(
+      serializeClearedInput('<input type="text" value="secret" />', {
+        maskAllInputs: true,
+      }),
+    ).toMatchObject({ attributes: { type: 'text', value: '' } });
+  });
+
+  it('does not record the default value of a cleared password input', () => {
+    expect(
+      serializeClearedInput('<input type="password" value="secret" />', {
+        maskAllInputs: false,
+      }),
+    ).toMatchObject({ attributes: { type: 'password', value: '' } });
+  });
+
+  it('records the current empty value when masking is disabled', () => {
+    expect(
+      serializeClearedInput('<input type="text" value="default" />', {
+        maskAllInputs: false,
+      }),
+    ).toMatchObject({ attributes: { type: 'text', value: '' } });
+  });
+
+  it('does not record an invalid value that the browser sanitized away', () => {
+    document.write('<input type="number" value="not-a-number" />');
+    const input = document.querySelector('input')!;
+    const mirror = new Mirror();
+    snapshot(document, { maskAllInputs: true, mirror });
+    expect(mirror.getMeta(input)).toMatchObject({
+      attributes: { type: 'number', value: '' },
+    });
+  });
+});
+
 describe('image loading', () => {
   const render = (html: string): Document => {
     document.write(html);
     return document;
   };
+
+  // Node ids come from a module-level counter, so reset it to keep the ids
+  // asserted below independent of how many nodes earlier tests serialized.
+  beforeEach(() => {
+    cleanupSnapshot();
+  });
 
   it('should trigger onBlockedImageLoad callback when blocked image loads', async () => {
     const doc = render(`
@@ -773,7 +963,7 @@ describe('image loading', () => {
     expect(onBlockedImageLoad).not.toHaveBeenCalled();
   });
 
-  it.only('should not trigger onBlockedImageLoad for already complete images', async () => {
+  it('should not trigger onBlockedImageLoad for already complete images', async () => {
     const doc = render(`
       <!DOCTYPE html>
       <html>
@@ -859,5 +1049,101 @@ describe('image loading', () => {
 
     // Verify that onBlockedImageLoad was not called since the image was already complete
     expect(onBlockedImageLoad).not.toHaveBeenCalled();
+  });
+});
+
+describe('input value masking', () => {
+  const serializeInput = (
+    html: string,
+    options: Parameters<typeof snapshot>[1],
+  ) => {
+    document.write(html);
+    const sn = snapshot(document, options);
+    const inputs: serializedNodeWithId[] = [];
+    const walk = (node: serializedNodeWithId) => {
+      if (node.type === NodeType.Element && node.tagName === 'input') {
+        inputs.push(node);
+      }
+      if ('childNodes' in node) node.childNodes.forEach(walk);
+    };
+    walk(sn!);
+    return inputs[0];
+  };
+
+  it('masks hidden input values when maskAllInputs is enabled', () => {
+    expect(
+      serializeInput('<input type="hidden" value="secret" />', {
+        maskAllInputs: true,
+      }),
+    ).toMatchObject({ attributes: { type: 'hidden', value: '******' } });
+  });
+
+  it('records hidden input values when maskAllInputs is disabled', () => {
+    expect(
+      serializeInput('<input type="hidden" value="secret" />', {
+        maskAllInputs: false,
+      }),
+    ).toMatchObject({ attributes: { type: 'hidden', value: 'secret' } });
+  });
+});
+
+describe('tainted canvas', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const securityError = () =>
+    new DOMException(
+      'The canvas has been tainted by cross-origin data.',
+      'SecurityError',
+    );
+
+  const snapshotTaintedCanvas = (context: '2d' | undefined) => {
+    document.write('<!DOCTYPE html><p>Hello world</p><canvas></canvas>');
+    const canvas = document.querySelector('canvas')!;
+    canvas.width = 100;
+    canvas.height = 100;
+    if (context) {
+      (canvas as HTMLCanvasElement & { __context: string }).__context = context;
+    }
+    canvas.getContext = vi.fn().mockReturnValue({
+      getImageData: () => {
+        throw securityError();
+      },
+    });
+    canvas.toDataURL = vi.fn(() => {
+      throw securityError();
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const mirror = new Mirror();
+    const sn = snapshot(document, { mirror, recordCanvas: true });
+    return { sn, canvasMeta: mirror.getMeta(canvas) };
+  };
+
+  it('still snapshots the document when a 2d canvas is tainted', () => {
+    const { sn, canvasMeta } = snapshotTaintedCanvas('2d');
+    expect(sn).toMatchObject({ type: NodeType.Document });
+    expect(canvasMeta).toMatchObject({
+      type: NodeType.Element,
+      tagName: 'canvas',
+    });
+    expect(canvasMeta).not.toHaveProperty('attributes.rr_dataURL');
+  });
+
+  it('still snapshots the document when a canvas of unknown context is tainted', () => {
+    const { sn, canvasMeta } = snapshotTaintedCanvas(undefined);
+    expect(sn).toMatchObject({ type: NodeType.Document });
+    expect(canvasMeta).toMatchObject({
+      type: NodeType.Element,
+      tagName: 'canvas',
+    });
+    expect(canvasMeta).not.toHaveProperty('attributes.rr_dataURL');
+  });
+
+  it('warns once per tainted canvas across snapshots', () => {
+    snapshotTaintedCanvas('2d');
+    snapshot(document, { mirror: new Mirror(), recordCanvas: true });
+    expect(console.warn).toHaveBeenCalledTimes(1);
   });
 });

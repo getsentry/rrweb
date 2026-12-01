@@ -29,10 +29,15 @@ import StyleSheetTextMutation from './events/style-sheet-text-mutation';
 import canvasInIframe from './events/canvas-in-iframe';
 import adoptedStyleSheet from './events/adopted-style-sheet';
 import adoptedStyleSheetModification from './events/adopted-style-sheet-modification';
+import adoptedStyleSheetRemovedHost, {
+  inIframeEvents as adoptedStyleSheetRemovedHostInIframe,
+  mutatedEvents as adoptedStyleSheetRemovedHostMutated,
+} from './events/adopted-style-sheet-removed-host';
 import documentReplacementEvents from './events/document-replacement';
 import hoverInIframeShadowDom from './events/iframe-shadowdom-hover';
 import customElementDefineClass from './events/custom-element-define-class';
-import { ReplayerEvents } from '@sentry-internal/rrweb-types';
+import removeNodeEvents from './events/remove-node';
+import { ReplayerEvents } from '@sentry/rrweb-types';
 
 interface ISuite {
   code: string;
@@ -686,9 +691,7 @@ describe('replayer', function () {
     expect(
       await iframeTwoDocument!.evaluate(
         (iframe) => (iframe as HTMLIFrameElement)!.contentDocument!.doctype,
-        (
-          await iframeTwoDocument!.$$('iframe')
-        )[1],
+        (await iframeTwoDocument!.$$('iframe'))[1],
       ),
     ).not.toBeNull();
   });
@@ -1066,6 +1069,112 @@ describe('replayer', function () {
     await waitForRAF(page);
     await page.evaluate('replayer.pause(600);');
     await checkCorrectness();
+  });
+
+  it('keeps adopted stylesheets on seek when their first host was removed', async () => {
+    await page.evaluate(`
+      events = ${JSON.stringify(adoptedStyleSheetRemovedHost)};
+      const { Replayer } = rrweb;
+      var replayer = new Replayer(events);
+      replayer.pause(500);
+    `);
+    await waitForRAF(page);
+    const iframe = await page.$('iframe');
+    const contentDocument = await iframe!.contentFrame()!;
+    expect(
+      await contentDocument!.evaluate(
+        () =>
+          window.getComputedStyle(
+            document
+              .querySelector('#host2')!
+              .shadowRoot!.querySelector('span')!,
+          ).color,
+      ),
+    ).toEqual('rgb(255, 0, 0)');
+  });
+
+  it('keeps adopted stylesheets on seek when their first host in an iframe was removed', async () => {
+    await page.evaluate(`
+      events = ${JSON.stringify(adoptedStyleSheetRemovedHostInIframe)};
+      const { Replayer } = rrweb;
+      var replayer = new Replayer(events);
+      replayer.pause(500);
+    `);
+    await waitForRAF(page);
+    const iframe = await page.$('iframe');
+    const contentDocument = await iframe!.contentFrame()!;
+    expect(
+      await contentDocument!.evaluate(() => {
+        const nestedDocument =
+          document.querySelector('iframe')!.contentDocument!;
+        const span = nestedDocument
+          .querySelector('#host2')!
+          .shadowRoot!.querySelector('span')!;
+
+        return nestedDocument.defaultView!.getComputedStyle(span).color;
+      }),
+    ).toEqual('rgb(255, 0, 0)');
+  });
+
+  describe('mutations of adopted stylesheets', () => {
+    const getCustomProperties = async (hostId: string) => {
+      const iframe = await page.$('iframe');
+      const contentDocument = await iframe!.contentFrame()!;
+
+      return contentDocument!.evaluate((hostId) => {
+        const span = document
+          .querySelector(`#${hostId}`)!
+          .shadowRoot!.querySelector('span')!;
+        const style = window.getComputedStyle(span);
+
+        return ['--while-attached', '--while-orphaned', '--before-readopted']
+          .filter((name) => style.getPropertyValue(name).trim() === '1')
+          .map((name) => name.slice(2));
+      }, hostId);
+    };
+
+    it('applies them on seek when the sheet was created in the same seek', async () => {
+      await page.evaluate(`
+        events = ${JSON.stringify(adoptedStyleSheetRemovedHostMutated)};
+        const { Replayer } = rrweb;
+        var replayer = new Replayer(events);
+        replayer.pause(290);
+      `);
+      await waitForRAF(page);
+      expect(await getCustomProperties('host1')).toEqual(['while-attached']);
+    });
+
+    it('applies them on seek when the first host was removed', async () => {
+      await page.evaluate(`
+        events = ${JSON.stringify(adoptedStyleSheetRemovedHostMutated)};
+        const { Replayer } = rrweb;
+        var replayer = new Replayer(events);
+        replayer.pause(500);
+      `);
+      await waitForRAF(page);
+      expect(await getCustomProperties('host2')).toEqual([
+        'while-attached',
+        'while-orphaned',
+        'before-readopted',
+      ]);
+    });
+
+    it('applies them when they are replayed after a seek left the sheet without a host', async () => {
+      await page.evaluate(`
+        events = ${JSON.stringify(adoptedStyleSheetRemovedHostMutated)};
+        const { Replayer } = rrweb;
+        var replayer = new Replayer(events);
+        replayer.play(340);
+      `);
+      await page.waitForFunction(
+        `replayer.iframe.contentDocument.querySelector('#host2')?.shadowRoot?.adoptedStyleSheets.length === 1`,
+      );
+      expect(await getCustomProperties('host2')).toEqual([
+        'while-attached',
+        'while-orphaned',
+        'before-readopted',
+      ]);
+    });
   });
 
   it('can replay modification events for adoptedStyleSheet', async () => {
@@ -1657,5 +1766,48 @@ describe('replayer', function () {
       expect((result as any).skipStartEmitted).toBe(false);
       expect((result as any).speedServiceState).toBe('normal');
     });
+  });
+
+  it('does not drop removals from mutation events whose node is not in the mirror', async () => {
+    await page.evaluate(`events = ${JSON.stringify(removeNodeEvents)}`);
+
+    const result = (await page.evaluate(`
+      const { Replayer } = rrweb;
+      const [meta, fullSnapshot, addEvent, removeEvent] = events;
+      const removesBefore = JSON.stringify(removeEvent.data.removes);
+
+      // apply the removal while its node is not in the mirror
+      const first = new Replayer([meta, fullSnapshot, removeEvent]);
+      first.pause(1000);
+      const removesAfterMiss = JSON.stringify(removeEvent.data.removes);
+      first.destroy();
+
+      // replay the same event objects again, now with the node present,
+      // seeking forward, back and forward again
+      const second = new Replayer(events);
+      second.pause(150);
+      const presentMidway = !!second.iframe.contentDocument.querySelector('#modal');
+      second.pause(1000);
+      second.pause(50);
+      second.pause(1000);
+      ({
+        removesBefore,
+        removesAfterMiss,
+        removesAfterSeeks: JSON.stringify(removeEvent.data.removes),
+        presentMidway,
+        presentAtEnd: !!second.iframe.contentDocument.querySelector('#modal'),
+      });
+    `)) as {
+      removesBefore: string;
+      removesAfterMiss: string;
+      removesAfterSeeks: string;
+      presentMidway: boolean;
+      presentAtEnd: boolean;
+    };
+
+    expect(result.removesAfterMiss).toEqual(result.removesBefore);
+    expect(result.removesAfterSeeks).toEqual(result.removesBefore);
+    expect(result.presentMidway).toBe(true);
+    expect(result.presentAtEnd).toBe(false);
   });
 });

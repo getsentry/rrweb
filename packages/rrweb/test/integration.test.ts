@@ -22,8 +22,9 @@ import {
   RecordPlugin,
   IncrementalSource,
   CanvasContext,
-} from '@sentry-internal/rrweb-types';
-import { visitSnapshot, NodeType } from '@sentry-internal/rrweb-snapshot';
+  mutationData,
+} from '@sentry/rrweb-types';
+import { visitSnapshot, NodeType } from '@sentry/rrweb-snapshot';
 
 describe('record integration tests', function (this: ISuite) {
   vi.setConfig({ testTimeout: 10_000 });
@@ -326,6 +327,71 @@ describe('record integration tests', function (this: ISuite) {
       'window.lastMutationsLength',
     );
     expect(lastMutationsLength).toBe(4000);
+  });
+
+  it('can filter mutations by returning an array from onMutation', async () => {
+    const page: puppeteer.Page = await browser.newPage();
+    await page.goto('about:blank');
+
+    await page.setContent(
+      getHtml.call(this, 'mutation-observer.html', {
+        // @ts-expect-error Need to stringify this for tests
+        onMutation: `(mutations) => mutations.filter((m) => m.target.nodeName !== 'P')`,
+      }),
+    );
+
+    await page.evaluate(() => {
+      const ul = document.querySelector('ul') as HTMLUListElement;
+      const p = document.querySelector('p') as HTMLParagraphElement;
+      for (let i = 0; i < 5; i++) {
+        ul.appendChild(document.createElement('li'));
+        p.appendChild(document.createElement('span'));
+      }
+    });
+    await waitForRAF(page);
+
+    const snapshots = (await page.evaluate(
+      'window.snapshots',
+    )) as eventWithTime[];
+    const addedTagNames = snapshots
+      .filter(
+        (e) =>
+          e.type === EventType.IncrementalSnapshot &&
+          e.data.source === IncrementalSource.Mutation,
+      )
+      .flatMap((e) => (e.data as mutationData).adds)
+      .map((add) => (add.node as { tagName?: string }).tagName);
+
+    expect(addedTagNames.filter((t) => t === 'li')).toHaveLength(5);
+    expect(addedTagNames).not.toContain('span');
+  });
+
+  it('passes an isBlocked helper to onMutation', async () => {
+    const page: puppeteer.Page = await browser.newPage();
+    await page.goto('about:blank');
+
+    await page.setContent(
+      getHtml.call(this, 'mutation-observer.html', {
+        blockSelector: 'p',
+        // @ts-expect-error Need to stringify this for tests
+        onMutation: `(mutations, helpers) => {
+          window.blockedMutations = (window.blockedMutations || 0) + mutations.filter((m) => helpers.isBlocked(m.target)).length;
+          return true;
+        }`,
+      }),
+    );
+
+    await page.evaluate(() => {
+      const ul = document.querySelector('ul') as HTMLUListElement;
+      const p = document.querySelector('p') as HTMLParagraphElement;
+      for (let i = 0; i < 5; i++) {
+        ul.appendChild(document.createElement('li'));
+        p.appendChild(document.createElement('span'));
+      }
+    });
+    await waitForRAF(page);
+
+    expect(await page.evaluate('window.blockedMutations')).toBe(5);
   });
 
   it('can freeze mutations', async () => {
@@ -860,6 +926,39 @@ describe('record integration tests', function (this: ISuite) {
     await assertSnapshot(page);
   });
 
+  it('should not record hidden input values if dynamically added and maskAllInputs is true', async () => {
+    const page: puppeteer.Page = await browser.newPage();
+    await page.goto('about:blank');
+    await page.setContent(
+      getHtml.call(this, 'empty.html', { maskAllInputs: true }),
+    );
+
+    await page.evaluate(() => {
+      const el = document.createElement('input');
+      el.type = 'hidden';
+      el.id = 'hidden';
+      el.value = 'hidden should be masked';
+
+      const nextElement = document.querySelector('#one')!;
+      nextElement.parentNode!.insertBefore(el, nextElement);
+    });
+    await waitForRAF(page);
+
+    await page.evaluate(() => {
+      document
+        .querySelector('#hidden')!
+        .setAttribute('value', 'updated hidden should be masked');
+    });
+    await waitForRAF(page);
+
+    const snapshots = (await page.evaluate(
+      'window.snapshots',
+    )) as eventWithTime[];
+    expect(JSON.stringify(snapshots)).not.toContain('should be masked');
+
+    await assertSnapshot(page);
+  });
+
   it('should record input values if dynamically added, maskAllInputs is true, and unmask selector is used', async () => {
     const page: puppeteer.Page = await browser.newPage();
     await page.goto('about:blank');
@@ -1104,6 +1203,120 @@ describe('record integration tests', function (this: ISuite) {
       // Canvas sampling captures a timing-dependent number of frames that
       // varies across platforms, so we skip the full snapshot assertion and
       // rely on the structural check above.
+    });
+
+    describe('canvas sampling skips', () => {
+      const staticSources = (page: puppeteer.Page) =>
+        page.evaluate(`window.sourcesFor('static', 'hidden')`);
+
+      const openSampledPage = async () => {
+        const page: puppeteer.Page = await browser.newPage();
+        await page.goto(`${serverURL}/html`);
+        await page.setContent(
+          getHtml.call(this, 'canvas-sampling-static.html', {
+            recordCanvas: true,
+            sampling: {
+              canvas: 60,
+            },
+          }),
+        );
+        await waitForTimeout(300);
+        return page;
+      };
+
+      it('unchanged and hidden 2D canvases', async () => {
+        const page = await openSampledPage();
+        expect(await staticSources(page)).toEqual(['static']);
+
+        await page.evaluate('window.redraw()');
+        await waitForTimeout(300);
+        expect(await staticSources(page)).toEqual(['static', 'static']);
+      });
+
+      it('no 2D canvas that was resized without a draw', async () => {
+        const page = await openSampledPage();
+        expect(await staticSources(page)).toEqual(['static']);
+
+        // resizing clears the canvas, even when it ends up at its old size
+        await page.evaluate('window.setStaticWidth(0)');
+        await waitForTimeout(100);
+        await page.evaluate('window.setStaticWidth(200)');
+        await waitForTimeout(300);
+        expect(await staticSources(page)).toEqual(['static', 'static']);
+
+        await page.evaluate('window.setStaticWidth(300)');
+        await waitForTimeout(300);
+        expect(await staticSources(page)).toEqual([
+          'static',
+          'static',
+          'static',
+        ]);
+      });
+
+      it('no 2D canvas that was redrawn while hidden once it is shown', async () => {
+        const page = await openSampledPage();
+        expect(await staticSources(page)).toEqual(['static']);
+
+        // hiding and showing alone doesn't change the canvas
+        await page.evaluate('window.setStaticHidden(true)');
+        await waitForTimeout(100);
+        await page.evaluate('window.setStaticHidden(false)');
+        await waitForTimeout(300);
+        expect(await staticSources(page)).toEqual(['static']);
+
+        await page.evaluate('window.setStaticHidden(true)');
+        await page.evaluate('window.redraw()');
+        await waitForTimeout(300);
+        expect(await staticSources(page)).toEqual(['static']);
+
+        await page.evaluate('window.setStaticHidden(false)');
+        await waitForTimeout(300);
+        expect(await staticSources(page)).toEqual(['static', 'static']);
+      });
+
+      it('no canvas it cannot track, like WebGL', async () => {
+        const page = await openSampledPage();
+        const webglSnapshots = (await page.evaluate(
+          `window.sourcesFor('webgl').length`,
+        )) as number;
+        expect(webglSnapshots).toBeGreaterThan(2);
+      });
+
+      it('no hidden canvas on a manual snapshot', async () => {
+        const page: puppeteer.Page = await browser.newPage();
+        await page.goto(`${serverURL}/html`);
+        const html = fs.readFileSync(
+          path.resolve(__dirname, './html/canvas-sampling-static.html'),
+          'utf8',
+        );
+        await page.setContent(
+          replaceLast(
+            html,
+            '</body>',
+            `
+          <script>
+            ${code}
+            rrweb.record({
+              emit: () => {},
+              recordCanvas: true,
+              getCanvasManager: (opts) =>
+                (window.canvasManager = new rrweb.CanvasManager({
+                  ...opts,
+                  enableManualSnapshot: true,
+                })),
+            });
+          </script>
+          </body>
+          `,
+          ),
+        );
+
+        await page.evaluate(
+          'window.canvasManager.snapshot(undefined, { skipRequestAnimationFrame: true })',
+        );
+        await waitForTimeout(100);
+        expect(await staticSources(page)).toEqual(['static', 'hidden']);
+      });
     });
   });
 

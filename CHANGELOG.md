@@ -1,5 +1,194 @@
 # Changelog
 
+## 2.48.1
+
+### Bug Fixes 🐛
+
+- (replay) Keep mutation removals when their node is missing on seek by @gggritso with @sentry-junior in [#370](https://github.com/getsentry/rrweb/pull/370)
+
+## 2.48.0
+
+### Bug Fixes 🐛
+
+- (snapshot) Switch to `postcss` for replayer CSS hover class trick by @gggritso with @sentry-junior in [#366](https://github.com/getsentry/rrweb/pull/366)
+
+### Internal Changes 🔧
+
+- (rrweb) Fix flaky canvas shadow DOM and hover tests by @msonnb and @claude in [#368](https://github.com/getsentry/rrweb/pull/368)
+- (snapshot) Add benchmarks for the replay CSS rewrite by @gggritso with @sentry-junior in [#369](https://github.com/getsentry/rrweb/pull/369)
+
+## 2.47.0
+
+### New Features ✨
+
+- (rrweb) Add getTrustedScriptURL option to CanvasManager by @msonnb and @claude in [#367](https://github.com/getsentry/rrweb/pull/367)
+
+## 2.46.2
+
+### Bug Fixes 🐛
+
+- (replay) Keep the full snapshot when a canvas is tainted by @gggritso with @sentry-junior in [#365](https://github.com/getsentry/rrweb/pull/365)
+- (rrweb) Skip unchanged and hidden canvases when sampling by @msonnb and @claude in [#359](https://github.com/getsentry/rrweb/pull/359)
+
+### Other
+
+- release: 2.46.1 by @getsentry-bot in [cc0bc5be](https://github.com/getsentry/rrweb/commit/cc0bc5be0c85117c2f5fa7b0387887671557833f)
+
+## 2.46.1
+
+### Bug Fixes 🐛
+
+- (replay) Keep the full snapshot when a canvas is tainted by @gggritso with @sentry-junior in [#365](https://github.com/getsentry/rrweb/pull/365)
+- (rrweb) Skip unchanged and hidden canvases when sampling by @msonnb and @claude in [#359](https://github.com/getsentry/rrweb/pull/359)
+
+## 2.46.0
+
+### Bug Fixes 🐛
+
+#### Snapshot
+
+- Clear leftover nodes when `document.open()` is skipped by @gggritso with @sentry-junior in [#350](https://github.com/getsentry/rrweb/pull/350)
+- Don't record the default value of cleared inputs by @gggritso with @sentry-junior in [#349](https://github.com/getsentry/rrweb/pull/349)
+
+#### Other
+
+- (ci) Exclude node_modules from release artifact upload by @andreiborza and @claude in [#361](https://github.com/getsentry/rrweb/pull/361)
+- (replay) Keep adopted stylesheets on seek when their first host was removed by @logaretm in [#352](https://github.com/getsentry/rrweb/pull/352)
+- (rrweb) Don't throw when tearing down a locked `adoptedStyleSheets` patch by @gggritso with @sentry-junior in [#351](https://github.com/getsentry/rrweb/pull/351)
+
+### Internal Changes 🔧
+
+- (release) Install pnpm in the craft pre-release script by @logaretm in [#362](https://github.com/getsentry/rrweb/pull/362)
+- Upgrade to TypeScript 7 by @logaretm in [#358](https://github.com/getsentry/rrweb/pull/358)
+- Replace ESLint with oxlint by @logaretm in [#357](https://github.com/getsentry/rrweb/pull/357)
+- Replace prettier with oxfmt by @logaretm in [#356](https://github.com/getsentry/rrweb/pull/356)
+- Migrate from yarn 1 to pnpm 12 by @logaretm in [#354](https://github.com/getsentry/rrweb/pull/354)
+- Remove leftover changesets setup by @logaretm in [#353](https://github.com/getsentry/rrweb/pull/353)
+
+## 2.45.0
+
+### New Features ✨
+
+- (rrweb) Allow onMutation to return a filtered list of mutations by @mydea with @sentry-junior in [#341](https://github.com/getsentry/rrweb/pull/341)
+
+### Bug Fixes 🐛
+
+- (record) Unlock mutation buffers when a full snapshot fails by @isaacs and @claude in [#332](https://github.com/getsentry/rrweb/pull/332)
+- (rrweb) Tear down shadow-DOM observers when hosts are removed by @salzahrani-salla, @claude and @Lms24 in [#337](https://github.com/getsentry/rrweb/pull/337)
+- (snapshot) Mask hidden inputs when maskAllInputs is enabled by @gggritso with @sentry-junior in [#340](https://github.com/getsentry/rrweb/pull/340)
+
+### Internal Changes 🔧
+
+#### Deps
+
+- Patch 10 Dependabot alerts via in-range bumps by @Lms24 and @claude in [#348](https://github.com/getsentry/rrweb/pull/348)
+- Bump fast-uri from 3.1.8 to 3.1.9 by @dependabot in [#346](https://github.com/getsentry/rrweb/pull/346)
+- Bump postcss-selector-parser from 6.1.4 to 6.1.5 by @dependabot in [#344](https://github.com/getsentry/rrweb/pull/344)
+- Bump serialize-javascript from 7.0.5 to 7.1.4 by @dependabot in [#345](https://github.com/getsentry/rrweb/pull/345)
+- Bump source-map-js from 1.2.1 to 1.2.2 by @dependabot in [#336](https://github.com/getsentry/rrweb/pull/336)
+
+#### Other
+
+- (deps-dev) Bump vite from 6.4.3 to 6.4.4 by @dependabot in [#347](https://github.com/getsentry/rrweb/pull/347)
+- (node) Bump Node to 22.23.4 by @geoffg-sentry with @sentry-junior in [#343](https://github.com/getsentry/rrweb/pull/343)
+
+## 2.44.1
+
+### Bug Fixes 🐛
+
+- (rrweb) Fall back to window timers if sandbox iframe implementation throws by @Lms24 in [#334](https://github.com/getsentry/rrweb/pull/334)
+- (snapshot) Release removed shadow trees from the mirror by @andreiborza in [#331](https://github.com/getsentry/rrweb/pull/331)
+
+### Internal Changes 🔧
+
+- (deps) Patch 22 Dependabot advisories via in-range bumps by @Lms24 in [#333](https://github.com/getsentry/rrweb/pull/333)
+- (repo) Remove CLAUDE.md symlink and changeset instruction by @Lms24 in [#335](https://github.com/getsentry/rrweb/pull/335)
+
+## 2.44.0
+
+### Bug Fixes 🐛
+
+- (deps) Refresh lockfile to patch postcss path traversal by @andreiborza in [#311](https://github.com/getsentry/rrweb/pull/311)
+- (masking) Propagate masking and blocking from a shadow host into its shadow root by @logaretm in [#319](https://github.com/getsentry/rrweb/pull/319)
+- (rrweb) Guard cross-origin `Element` read in ShadowDomManager.obs… by @s1gr1d in [#322](https://github.com/getsentry/rrweb/pull/322)
+- Don't clear live WebGL buffer during canvas snapshots by @andreiborza in [#307](https://github.com/getsentry/rrweb/pull/307)
+
+### Internal Changes 🔧
+
+#### Deps
+
+- Bump ws from 8.20.0 to 8.21.2 by @dependabot in [#314](https://github.com/getsentry/rrweb/pull/314)
+- Bump form-data from 4.0.5 to 4.0.6 by @dependabot in [#304](https://github.com/getsentry/rrweb/pull/304)
+- Bump linkify-it from 5.0.0 to 5.0.2 by @dependabot in [#309](https://github.com/getsentry/rrweb/pull/309)
+- Bump @babel/core from 7.26.0 to 7.29.7 by @dependabot in [#305](https://github.com/getsentry/rrweb/pull/305)
+- Bump fast-uri from 3.0.3 to 3.1.5 by @dependabot in [#312](https://github.com/getsentry/rrweb/pull/312)
+
+#### Deps Dev
+
+- Bump vite from 6.4.2 to 6.4.3 by @dependabot in [#306](https://github.com/getsentry/rrweb/pull/306)
+- Bump vitest from 3.2.4 to 3.2.6 by @dependabot in [#302](https://github.com/getsentry/rrweb/pull/302)
+
+#### Dev Deps
+
+- Bump turbo to 2.10.8 and unmask the tests it hid by @Lms24 in [#317](https://github.com/getsentry/rrweb/pull/317)
+- Patch 12 Dependabot advisories in build tooling by @Lms24 in [#316](https://github.com/getsentry/rrweb/pull/316)
+- Pin `shell-quote` to `^1.10.0` to patch op injection by @Lms24 in [#315](https://github.com/getsentry/rrweb/pull/315)
+- Bump `brace-expansion` to `1.1.18` by @Lms24 in [#313](https://github.com/getsentry/rrweb/pull/313)
+
+## 2.43.2
+
+### Internal Changes 🔧
+
+- Publish renamed rrweb packages publicly by @logaretm in [#303](https://github.com/getsentry/rrweb/pull/303)
+- Rename Sentry rrweb packages by @logaretm in [#301](https://github.com/getsentry/rrweb/pull/301)
+
+## 2.43.0
+
+### New Features ✨
+
+- (rrweb) Expose canvas manager subpath by @logaretm in [#294](https://github.com/getsentry/rrweb/pull/294)
+
+## 2.42.0
+
+### Breaking Changes 🛠
+
+- (rrvideo) Remove `rrvideo` package by @chargome in [#276](https://github.com/getsentry/rrweb/pull/276)
+
+### Bug Fixes 🐛
+
+#### Deps
+
+- Bump size-limit to 11.2 and resolve tmp vulnerability by @logaretm in [#293](https://github.com/getsentry/rrweb/pull/293)
+- Bump vitest and vite-plugin-web-extension to clear vite alert by @logaretm in [#291](https://github.com/getsentry/rrweb/pull/291)
+- Refresh lockfile to patch postcss and minimatch 3.x by @logaretm in [#290](https://github.com/getsentry/rrweb/pull/290)
+- Update vite and transitive deps by @logaretm in [#287](https://github.com/getsentry/rrweb/pull/287)
+- Refresh lockfile pins for vulnerable transitive deps by @chargome in [#285](https://github.com/getsentry/rrweb/pull/285)
+- Bump markdownlint-cli from ^0.31.1 to ^0.48.0 by @chargome in [#284](https://github.com/getsentry/rrweb/pull/284)
+- Bump concurrently from ^7.1.0 to ^9.0.0 by @chargome in [#281](https://github.com/getsentry/rrweb/pull/281)
+
+#### Other
+
+- (rrweb-snapshot) Rewrite vulnerable regexes flagged by CodeQL by @logaretm in [#289](https://github.com/getsentry/rrweb/pull/289)
+- (rrweb-worker) Bump @rollup/plugin-terser to ^1.0.0 by @chargome in [#283](https://github.com/getsentry/rrweb/pull/283)
+- (security) Vulnerabilities in GHA workflows by @billyvg in [#270](https://github.com/getsentry/rrweb/pull/270)
+- (web-extension) Bump react-router-dom and nanoid by @chargome in [#282](https://github.com/getsentry/rrweb/pull/282)
+- Use CSS Declaration `replaceSync` to parse styles to avoid CSP violations by @logaretm in [#286](https://github.com/getsentry/rrweb/pull/286)
+- Wrap iframe contentWindow access in try-catch by @andreiborza in [#275](https://github.com/getsentry/rrweb/pull/275)
+
+### Documentation 📚
+
+- Add AGENTS.md and symlink CLAUDE.md by @chargome in [#271](https://github.com/getsentry/rrweb/pull/271)
+
+### Internal Changes 🔧
+
+- (build) Bump vite 5→6, vitest 1→2, vite-plugin-dts 3→4 by @chargome in [#273](https://github.com/getsentry/rrweb/pull/273)
+- (rrweb) Replace fast-mhtml with inline MHTML parser by @chargome in [#274](https://github.com/getsentry/rrweb/pull/274)
+- (rrweb-player) Migrate to Svelte 5 and bump deps to resolve security alerts by @chargome in [#280](https://github.com/getsentry/rrweb/pull/280)
+- Declare least-privilege permissions on workflow jobs by @logaretm in [#288](https://github.com/getsentry/rrweb/pull/288)
+- Bump Puppeteer to v24 by @chargome in [#278](https://github.com/getsentry/rrweb/pull/278)
+- Replace vendored yarn with volta-managed yarn `1.22.22` by @chargome in [#277](https://github.com/getsentry/rrweb/pull/277)
+- Replace lerna with lightweight versioning script by @chargome in [#272](https://github.com/getsentry/rrweb/pull/272)
+
 ## 2.41.0
 
 ### New Features ✨
