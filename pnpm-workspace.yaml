@@ -1,6 +1,5 @@
 packages:
   - 'packages/*'
-  - 'packages/plugins/*'
 
 # Yarn 1 did not install peer dependencies, and some packages break with the versions that pnpm would add.
 autoInstallPeers: false
