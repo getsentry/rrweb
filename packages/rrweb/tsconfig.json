@@ -11,7 +11,7 @@
     "preserveConstEnums": true,
     "outDir": "build",
     "lib": [
-      "es6",
+      "es2020",
       "dom",
       "es2021.WeakRef"
     ],
