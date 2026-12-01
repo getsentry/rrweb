@@ -1,0 +1,9 @@
+version = 1
+agents = ["claude"]
+
+[trust]
+github_orgs = ["getsentry"]
+
+[[skills]]
+name = "fix-security-vulnerability"
+source = "path:.agents/skills/fix-security-vulnerability"
