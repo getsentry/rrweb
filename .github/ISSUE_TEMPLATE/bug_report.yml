@@ -19,7 +19,6 @@ body:
         - rrweb-snapshot
         - rrdom
         - rrweb-player
-        - web-extension
         - Other (specify below)
     validations:
       required: true

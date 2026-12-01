@@ -25,9 +25,6 @@
       "path": "packages/plugins/rrweb-plugin-console-record"
     },
     {
-      "path": "packages/web-extension"
-    },
-    {
       "path": "packages/rrweb-worker"
     },
   ],

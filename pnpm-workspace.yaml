@@ -21,13 +21,10 @@ overrides:
   markdownlint-cli>js-yaml: ^4.3.2
   markdownlint-cli>markdown-it: ^14.3.1
   markdownlint-cli>smol-toml: ~1.9.1
-  firefox-profile: 4.7.1
   # vitest 3 pins tinypool 1, which has critical advisories (GHSA-85c8-ppgw-ccpr, GHSA-5gmw-xhrv-c9v3).
   tinypool: ^2.1.2
   # get-uri (via puppeteer's proxy agent) pins basic-ftp 5, which has a high advisory (GHSA-c475-qrg2-pj4r).
   basic-ftp: ^6.2.1
-  # @devicefarmer/adbkit (via the web extension's tooling) resolves node-forge 1.4.0, which has a high advisory.
-  node-forge: ^1.4.1
   # puppeteer 24's browser downloader uses extract-zip, which has high advisories and no patched release.
   # @puppeteer/browsers 3 dropped it and keeps the same API, while puppeteer still pins its Chrome version.
   '@puppeteer/browsers': ^3.2.6
@@ -42,7 +39,6 @@ overrides:
 allowBuilds:
   esbuild: true
   puppeteer: true
-  spawn-sync: false
 minimumReleaseAgeExclude:
   - '@oxlint-tsgolint/darwin-arm64@7.0.2006'
   - '@oxlint-tsgolint/darwin-x64@7.0.2006'
