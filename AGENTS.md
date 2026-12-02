@@ -11,8 +11,10 @@ Use **pnpm** (12): `pnpm install`, `pnpm build:all`, `pnpm test`
 - `packages/rrweb` — Core record & replay
 - `packages/rrweb-snapshot` — DOM serializer
 - `packages/types` — Shared TypeScript types
-- `packages/rrdom`, `packages/record`, `packages/replay`, `packages/rrweb-player`
-- `packages/plugins/*` — Console, canvas-webrtc, sequential-id
+- `packages/rrdom` — Virtual DOM used by the replayer
+- `packages/rrweb-player` — Replayer UI (Svelte)
+- `packages/packer` — Event compression
+- `packages/rrweb-worker` — Web worker, bundled into `@sentry/rrweb` (private)
 
 ## File-Scoped Commands
 

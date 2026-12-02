@@ -40,5 +40,5 @@ replayer.play();
 
 **Enable replaying Canvas will remove the sandbox, which may cause a potential security issue.**
 
-Alternatively you can stream canvas elements via webrtc with the [rrweb-plugin-canvas-webrtc-record](../../packages/plugins/rrweb-plugin-canvas-webrtc-record/) & [rrweb-plugin-canvas-webrtc-replay](../../packages/plugins/rrweb-plugin-canvas-webrtc-replay) plugins.
-For more information see [canvas-webrtc documentation](../../packages/plugins/rrweb-plugin-canvas-webrtc-record/Readme.md)
+Alternatively you can stream canvas elements via webrtc with the [rrweb-plugin-canvas-webrtc-record](https://github.com/rrweb-io/rrweb/tree/main/packages/plugins/rrweb-plugin-canvas-webrtc-record/) & [rrweb-plugin-canvas-webrtc-replay](https://github.com/rrweb-io/rrweb/tree/main/packages/plugins/rrweb-plugin-canvas-webrtc-replay) plugins.
+For more information see [canvas-webrtc documentation](https://github.com/rrweb-io/rrweb/blob/main/packages/plugins/rrweb-plugin-canvas-webrtc-record/README.md)
