@@ -1,4 +1,4 @@
-minVersion: '2.0.0'
+minVersion: '3.14.1'
 github:
   owner: getsentry
   repo: rrweb
