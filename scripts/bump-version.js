@@ -26,7 +26,7 @@ function bumpVersions(rootDir, newVersion) {
   // Resolve workspace globs to actual directories
   const workspaceDirs = [];
   for (const glob of workspaceGlobs) {
-    // Handle simple globs like "packages/*" and "packages/plugins/*"
+    // Handle simple globs like "packages/*"
     const baseDir = glob.replace(/\/\*$/, '');
     const fullBase = path.join(rootDir, baseDir);
     if (!fs.existsSync(fullBase)) continue;
