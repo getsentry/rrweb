@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.48.2
+
+### Bug Fixes 🐛
+
+#### Deps
+
+- Bump cross-spawn to 6.0.10 to fix CVE-2026-137199 by @andreiborza and @claude in [#377](https://github.com/getsentry/rrweb/pull/377)
+- Bump vitest to 4.1.12 to fix CVE-2026-84373 and CVE-2026-112949 by @andreiborza and @claude in [#373](https://github.com/getsentry/rrweb/pull/373)
+
+#### Other
+
+- (agents) Use a pnpm 12 command to refresh lockfile entries in the security skill by @andreiborza and @claude in [#378](https://github.com/getsentry/rrweb/pull/378)
+
+### Documentation 📚
+
+- Fix stale package references after package removal by @andreiborza and @claude in [#380](https://github.com/getsentry/rrweb/pull/380)
+
+### Internal Changes 🔧
+
+- (agents) Add fix-security-vulnerability skill via dotagents by @andreiborza and @claude in [#372](https://github.com/getsentry/rrweb/pull/372)
+- (deps) Bump terser from 5.46.1 to 5.51.4 by @dependabot in [#383](https://github.com/getsentry/rrweb/pull/383)
+- (release) Enable Craft auto versioning by @andreiborza and @claude in [#381](https://github.com/getsentry/rrweb/pull/381)
+- (web-extension) Remove `web-extension` package by @andreiborza and @claude in [#375](https://github.com/getsentry/rrweb/pull/375)
+- Remove leftover references to removed plugin packages by @andreiborza and @claude in [#382](https://github.com/getsentry/rrweb/pull/382)
+- Remove unused packages and `cross-env` by @andreiborza and @claude in [#379](https://github.com/getsentry/rrweb/pull/379)
+- Pack tarballs after their workspace dependencies by @gggritso with @sentry-junior in [#371](https://github.com/getsentry/rrweb/pull/371)
+
 ## 2.48.1
 
 ### Bug Fixes 🐛
