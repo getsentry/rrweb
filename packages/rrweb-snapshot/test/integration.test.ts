@@ -141,6 +141,12 @@ describe('integration tests', function (this: ISuite) {
           waitUntil: 'load',
         });
       }
+      if (html.filePath === 'picture-blob.html') {
+        // the fixture sets the blob src after an async fetch
+        await page.waitForFunction(() =>
+          document.querySelector('img')?.src.startsWith('blob:'),
+        );
+      }
       await waitForRAF(page);
       const rebuildHtml = (
         (await page.evaluate(`${code}
