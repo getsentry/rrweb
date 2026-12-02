@@ -249,13 +249,13 @@ importers:
         version: 7.0.2
       vite:
         specifier: ^6.4.2
-        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       vite-plugin-dts:
         specifier: ^4.5.4
-        version: 4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
 
   packages/packer:
     dependencies:
@@ -271,13 +271,13 @@ importers:
         version: 7.0.2
       vite:
         specifier: ^6.4.2
-        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       vite-plugin-dts:
         specifier: ^4.5.4
-        version: 4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
 
   packages/rrdom:
     dependencies:
@@ -299,13 +299,13 @@ importers:
         version: 7.0.2
       vite:
         specifier: ^6.4.2
-        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       vite-plugin-dts:
         specifier: ^4.5.4
-        version: 4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
 
   packages/rrweb:
     dependencies:
@@ -384,13 +384,13 @@ importers:
         version: 7.0.2
       vite:
         specifier: ^6.4.2
-        version: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+        version: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       vite-plugin-dts:
         specifier: ^4.5.4
-        version: 4.5.4(@types/node@18.19.68)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.5.4(@types/node@18.19.68)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@18.19.68)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.1.12(@types/node@18.19.68)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
 
   packages/rrweb-player:
     dependencies:
@@ -415,7 +415,7 @@ importers:
         version: 2.3.7(svelte@5.56.8)
       '@sveltejs/vite-plugin-svelte':
         specifier: ^6.0.0
-        version: 6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       fast-glob:
         specifier: ^3.2.9
         version: 3.3.2
@@ -433,7 +433,7 @@ importers:
         version: 2.8.1
       vite:
         specifier: ^6.4.2
-        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
 
   packages/rrweb-snapshot:
     dependencies:
@@ -464,13 +464,13 @@ importers:
         version: 7.0.2
       vite:
         specifier: ^6.4.2
-        version: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+        version: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       vite-plugin-dts:
         specifier: ^4.5.4
-        version: 4.5.4(@types/node@18.19.68)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.5.4(@types/node@18.19.68)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@18.19.68)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.1.12(@types/node@18.19.68)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
 
   packages/rrweb-worker:
     dependencies:
@@ -507,10 +507,10 @@ importers:
         version: 2.8.1
       vite:
         specifier: ^6.4.2
-        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       vitest:
         specifier: ^4.1.12
-        version: 4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
 
   packages/types:
     dependencies:
@@ -526,10 +526,10 @@ importers:
         version: https://codeload.github.com/getsentry/downlevel-dts/tar.gz/04e9a9e5f8044cedbfa65ed59fb282c3d1ac9ecc
       vite:
         specifier: ^6.4.2
-        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+        version: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       vite-plugin-dts:
         specifier: ^4.5.4
-        version: 4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+        version: 4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
 
 packages:
 
@@ -3299,8 +3299,8 @@ packages:
       uglify-js:
         optional: true
 
-  terser@5.46.1:
-    resolution: {integrity: sha512-vzCjQO/rgUuK9sf8VJZvjqiqiHFaZLnOiimmUuOKODxWL8mm/xua7viT7aqX7dgPY60otQjUotzFMmCB4VdmqQ==}
+  terser@5.51.4:
+    resolution: {integrity: sha512-VPi1CkDvCWLGUVIToctNBG+NdHbSXwOPjHJnQ3pdB0XknaldnI76wSkAFOGxV2ZdkzOP5d6gpQ5c58XvDghRvw==}
     engines: {node: '>=10'}
     hasBin: true
 
@@ -4079,7 +4079,7 @@ snapshots:
     dependencies:
       serialize-javascript: 7.1.4
       smob: 1.6.1
-      terser: 5.46.1
+      terser: 5.51.4
     optionalDependencies:
       rollup: 4.60.0
 
@@ -4293,22 +4293,22 @@ snapshots:
       svelte2tsx: 0.7.31(svelte@5.56.8)
       typescript: 5.9.3
 
-  '@sveltejs/vite-plugin-svelte-inspector@5.0.2(@sveltejs/vite-plugin-svelte@6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)))(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))':
+  '@sveltejs/vite-plugin-svelte-inspector@5.0.2(@sveltejs/vite-plugin-svelte@6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)))(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))':
     dependencies:
-      '@sveltejs/vite-plugin-svelte': 6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+      '@sveltejs/vite-plugin-svelte': 6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       obug: 2.1.1
       svelte: 5.56.8
-      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
 
-  '@sveltejs/vite-plugin-svelte@6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))':
+  '@sveltejs/vite-plugin-svelte@6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))':
     dependencies:
-      '@sveltejs/vite-plugin-svelte-inspector': 5.0.2(@sveltejs/vite-plugin-svelte@6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)))(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+      '@sveltejs/vite-plugin-svelte-inspector': 5.0.2(@sveltejs/vite-plugin-svelte@6.2.4(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)))(svelte@5.56.8)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       deepmerge: 4.3.1
       magic-string: 0.30.21
       obug: 2.1.1
       svelte: 5.56.8
-      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
-      vitefu: 1.1.3(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
+      vitefu: 1.1.3(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
 
   '@tsconfig/svelte@1.0.13': {}
 
@@ -4508,21 +4508,21 @@ snapshots:
       chai: 6.3.0
       tinyrainbow: 3.2.0
 
-  '@vitest/mocker@4.1.12(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))':
+  '@vitest/mocker@4.1.12(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+      vite: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
 
-  '@vitest/mocker@4.1.12(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))':
+  '@vitest/mocker@4.1.12(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))':
     dependencies:
       '@vitest/spy': 4.1.12
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
 
   '@vitest/pretty-format@4.1.12':
     dependencies:
@@ -6372,12 +6372,12 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       jest-worker: 27.5.1
       schema-utils: 4.3.3
-      terser: 5.46.1
+      terser: 5.51.4
       webpack: 5.106.2(esbuild@0.25.12)
     optionalDependencies:
       esbuild: 0.25.12
 
-  terser@5.46.1:
+  terser@5.51.4:
     dependencies:
       '@jridgewell/source-map': 0.3.6
       acorn: 8.16.0
@@ -6496,7 +6496,7 @@ snapshots:
       spdx-correct: 3.2.0
       spdx-expression-parse: 3.0.1
 
-  vite-plugin-dts@4.5.4(@types/node@18.19.68)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)):
+  vite-plugin-dts@4.5.4(@types/node@18.19.68)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)):
     dependencies:
       '@microsoft/api-extractor': 7.58.7(@types/node@18.19.68)
       '@rollup/pluginutils': 5.3.0(rollup@4.60.0)
@@ -6509,13 +6509,13 @@ snapshots:
       magic-string: 0.30.21
       typescript: 5.9.3
     optionalDependencies:
-      vite: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+      vite: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
     transitivePeerDependencies:
       - '@types/node'
       - rollup
       - supports-color
 
-  vite-plugin-dts@4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)):
+  vite-plugin-dts@4.5.4(@types/node@22.20.5)(rollup@4.60.0)(supports-color@8.1.1)(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)):
     dependencies:
       '@microsoft/api-extractor': 7.58.7(@types/node@22.20.5)
       '@rollup/pluginutils': 5.3.0(rollup@4.60.0)
@@ -6528,13 +6528,13 @@ snapshots:
       magic-string: 0.30.21
       typescript: 5.9.3
     optionalDependencies:
-      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
     transitivePeerDependencies:
       - '@types/node'
       - rollup
       - supports-color
 
-  vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1):
+  vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.4)
@@ -6546,10 +6546,10 @@ snapshots:
       '@types/node': 18.19.68
       fsevents: 2.3.3
       jiti: 2.6.1
-      terser: 5.46.1
+      terser: 5.51.4
       yaml: 2.6.1
 
-  vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1):
+  vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1):
     dependencies:
       esbuild: 0.25.12
       fdir: 6.5.0(picomatch@4.0.4)
@@ -6561,17 +6561,17 @@ snapshots:
       '@types/node': 22.20.5
       fsevents: 2.3.3
       jiti: 2.6.1
-      terser: 5.46.1
+      terser: 5.51.4
       yaml: 2.6.1
 
-  vitefu@1.1.3(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)):
+  vitefu@1.1.3(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)):
     optionalDependencies:
-      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
 
-  vitest@4.1.12(@types/node@18.19.68)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)):
+  vitest@4.1.12(@types/node@18.19.68)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+      '@vitest/mocker': 4.1.12(vite@6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -6588,7 +6588,7 @@ snapshots:
       tinyexec: 1.4.0
       tinyglobby: 0.2.16
       tinyrainbow: 3.2.0
-      vite: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+      vite: 6.4.5(@types/node@18.19.68)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 18.19.68
@@ -6596,10 +6596,10 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vitest@4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)):
+  vitest@4.1.12(@types/node@22.20.5)(jsdom@25.0.1(supports-color@8.1.1))(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)):
     dependencies:
       '@vitest/expect': 4.1.12
-      '@vitest/mocker': 4.1.12(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1))
+      '@vitest/mocker': 4.1.12(vite@6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1))
       '@vitest/pretty-format': 4.1.12
       '@vitest/runner': 4.1.12
       '@vitest/snapshot': 4.1.12
@@ -6616,7 +6616,7 @@ snapshots:
       tinyexec: 1.4.0
       tinyglobby: 0.2.16
       tinyrainbow: 3.2.0
-      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.46.1)(yaml@2.6.1)
+      vite: 6.4.5(@types/node@22.20.5)(jiti@2.6.1)(terser@5.51.4)(yaml@2.6.1)
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 22.20.5
