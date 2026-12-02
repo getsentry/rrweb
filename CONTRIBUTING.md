@@ -30,7 +30,6 @@ clear and has sufficient instructions to be able to reproduce the issue.
 - Install dependencies: `pnpm install`
 - Build all packages: (in `/`) `pnpm build:all` or `pnpm dev`
 - Run recorder on a website: (in `/packages/rrweb`) `pnpm repl`
-- Run a cobrowsing/mirroring session locally: (in `/packages/rrweb`) `pnpm live-stream`
 - Build individual packages: `pnpm build` or `pnpm dev`
 - Test: `pnpm test` or `pnpm test:watch`
 - Lint: `pnpm lint`

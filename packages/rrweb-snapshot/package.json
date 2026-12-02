@@ -67,7 +67,6 @@
   "devDependencies": {
     "@types/jsdom": "^20.0.0",
     "@types/node": "^18.15.11",
-    "cross-env": "^5.2.0",
     "downlevel-dts": "https://github.com/getsentry/downlevel-dts",
     "jsdom": "^25.0.0",
     "puppeteer": "^24.0.0",

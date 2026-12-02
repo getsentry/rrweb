@@ -57,7 +57,6 @@
     "format:head": "files=$(git diff --name-only --diff-filter=d HEAD^); [ -z \"$files\" ] || oxfmt --no-error-on-unmatched-pattern --write $files",
     "dev": "CLEAR_DIST_DIR=false pnpm exec turbo run dev --concurrency=17",
     "repl": "cd packages/rrweb && npm run repl",
-    "live-stream": "cd packages/rrweb && pnpm run live-stream",
     "lint": "oxlint packages/*/src packages/plugins/*/src",
     "lint:fix": "oxlint packages/*/src packages/plugins/*/src --fix",
     "lint:docs": "markdownlint docs",
