@@ -16,7 +16,8 @@
   "private": true,
   "homepage": "https://github.com/rrweb-io/rrweb#readme",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "packages/plugins/*"
   ],
   "devDependencies": {
     "@monorepo-utils/workspaces-to-typescript-project-references": "^2.10.2",
@@ -56,8 +57,8 @@
     "format:head": "files=$(git diff --name-only --diff-filter=d HEAD^); [ -z \"$files\" ] || oxfmt --no-error-on-unmatched-pattern --write $files",
     "dev": "CLEAR_DIST_DIR=false pnpm exec turbo run dev --concurrency=17",
     "repl": "cd packages/rrweb && npm run repl",
-    "lint": "oxlint packages/*/src",
-    "lint:fix": "oxlint packages/*/src --fix",
+    "lint": "oxlint packages/*/src packages/plugins/*/src",
+    "lint:fix": "oxlint packages/*/src packages/plugins/*/src --fix",
     "lint:docs": "markdownlint docs",
     "dedupe-deps:check": "pnpm dedupe --check",
     "dedupe-deps:fix": "pnpm dedupe"
