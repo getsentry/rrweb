@@ -1112,6 +1112,52 @@ describe('record', function (this: ISuite) {
 
     assertSnapshot(ctx.events);
   });
+
+  it('masks and blocks text directly in a shadow root', async () => {
+    await ctx.page.evaluate(() => {
+      const maskedHost = document.createElement('div');
+      maskedHost.id = 'masked-host';
+      document.body.append(maskedHost);
+      maskedHost.attachShadow({ mode: 'open' }).textContent = 'shadowsecret1';
+
+      const blockedHost = document.createElement('div');
+      blockedHost.id = 'blocked-host';
+      blockedHost.className = 'rr-block';
+      document.body.append(blockedHost);
+      blockedHost.attachShadow({ mode: 'open' });
+
+      const { rrweb, emit } = window as typeof window & IWindow;
+      rrweb.record({
+        emit,
+        maskAllText: true,
+        maskTextFn: (_, element) => `[masked by ${element?.id}]`,
+      });
+    });
+    await waitForRAF(ctx.page);
+
+    await ctx.page.evaluate(() => {
+      const maskedText = document.getElementById('masked-host')!.shadowRoot!
+        .firstChild as Text;
+      maskedText.data = 'shadowsecret2';
+      document
+        .getElementById('blocked-host')!
+        .shadowRoot!.append('shadowsecret3');
+    });
+    await waitForRAF(ctx.page);
+
+    const recorded = JSON.stringify(ctx.events);
+    const adds = ctx.events.flatMap((event) =>
+      event.type === EventType.IncrementalSnapshot &&
+      event.data.source === IncrementalSource.Mutation
+        ? event.data.adds
+        : [],
+    );
+    expect({
+      leaked: recorded.includes('shadowsecret'),
+      maskedByHost: recorded.split('[masked by masked-host]').length - 1,
+      adds,
+    }).toEqual({ leaked: false, maskedByHost: 2, adds: [] });
+  });
 });
 
 describe('record iframes', function (this: ISuite) {

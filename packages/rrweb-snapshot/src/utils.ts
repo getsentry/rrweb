@@ -22,6 +22,12 @@ export function isShadowRoot(n: Node): n is ShadowRoot {
   return Boolean(host?.shadowRoot === n);
 }
 
+export function parentElementOrShadowHost(n: Node): HTMLElement | null {
+  if (n.parentElement) return n.parentElement;
+  const parent = n.parentNode;
+  return parent && isShadowRoot(parent) ? (parent.host as HTMLElement) : null;
+}
+
 /**
  * To fix the issue https://github.com/rrweb-io/rrweb/issues/933.
  * Some websites use polyfilled shadow dom and this function is used to detect this situation.

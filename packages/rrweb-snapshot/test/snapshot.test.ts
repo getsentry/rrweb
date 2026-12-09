@@ -684,6 +684,51 @@ describe('needMaskingText', () => {
         ),
       ).toEqual(false);
     });
+
+    it('should mask a text node directly in the shadow root when maskAllText is set', () => {
+      const shadowRoot = renderShadowHost(`<div></div>`, ``);
+      shadowRoot.textContent = 'Lorem ipsum';
+      expect(
+        needMaskingText(
+          shadowRoot.firstChild!,
+          'maskmask',
+          null,
+          'unmaskmask',
+          null,
+          true,
+        ),
+      ).toEqual(true);
+    });
+
+    it('should mask a text node directly in the shadow root when the masking selector is matched on the shadow host', () => {
+      const shadowRoot = renderShadowHost(`<div class='foo'></div>`, ``);
+      shadowRoot.textContent = 'Lorem ipsum';
+      expect(
+        needMaskingText(
+          shadowRoot.firstChild!,
+          'maskmask',
+          '.foo',
+          'unmaskmask',
+          null,
+          false,
+        ),
+      ).toEqual(true);
+    });
+
+    it('should not mask a text node directly in the shadow root when the unmasking selector is matched on the shadow host', () => {
+      const shadowRoot = renderShadowHost(`<div class='foo'></div>`, ``);
+      shadowRoot.textContent = 'Lorem ipsum';
+      expect(
+        needMaskingText(
+          shadowRoot.firstChild!,
+          'maskmask',
+          null,
+          'unmaskmask',
+          '.foo',
+          true,
+        ),
+      ).toEqual(false);
+    });
   });
 
   describe('enforced masking', () => {
