@@ -988,9 +988,15 @@ export class Replayer {
   }
 
   private insertStyleRules(
-    documentElement: HTMLElement | RRElement,
-    head: HTMLHeadElement | RRElement,
+    documentElement: HTMLElement | RRElement | null,
+    head: HTMLHeadElement | RRElement | null,
   ) {
+    if (!documentElement) {
+      // The rebuilt document has no root element (e.g. the snapshot did not
+      // contain an <html> node), so there is nowhere to inject the styles.
+      this.warn('Unable to insert style rules: document has no root element');
+      return;
+    }
     const injectStylesRules = getInjectStyleRules(
       this.config.blockClass,
     ).concat(this.config.insertStyleRules);
@@ -1005,7 +1011,10 @@ export class Replayer {
         styleEl,
         getDefaultSN(styleEl, this.virtualDom.unserializedId),
       );
-      (documentElement as RRElement).insertBefore(styleEl, head as RRElement);
+      (documentElement as RRElement).insertBefore(
+        styleEl,
+        head as RRElement | null,
+      );
       styleEl.rules.push({
         source: IncrementalSource.StyleSheetRule,
         adds: injectStylesRules.map((cssText, index) => ({
@@ -1017,7 +1026,7 @@ export class Replayer {
       const styleEl = document.createElement('style');
       (documentElement as HTMLElement).insertBefore(
         styleEl,
-        head as HTMLHeadElement,
+        head as HTMLHeadElement | null,
       );
       for (let idx = 0; idx < injectStylesRules.length; idx++) {
         styleEl.sheet?.insertRule(injectStylesRules[idx], idx);
