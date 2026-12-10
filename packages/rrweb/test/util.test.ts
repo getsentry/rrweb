@@ -235,5 +235,20 @@ describe('Utilities for other modules', () => {
         ),
       ).toEqual(false);
     });
+
+    it('should block the shadow root when its host matches the block selector', () => {
+      const shadowRoot = renderShadowHost(`<div class='foo'></div>`, ``);
+      expect(isBlocked(shadowRoot, 'blockblock', '.foo', null, true)).toEqual(
+        true,
+      );
+    });
+
+    it('should block a text node directly in the shadow root when its host matches the block selector', () => {
+      const shadowRoot = renderShadowHost(`<div class='foo'></div>`, ``);
+      shadowRoot.textContent = 'Lorem ipsum';
+      expect(
+        isBlocked(shadowRoot.firstChild, 'blockblock', '.foo', null, false),
+      ).toEqual(true);
+    });
   });
 });

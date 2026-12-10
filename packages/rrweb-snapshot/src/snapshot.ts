@@ -18,6 +18,7 @@ import {
   is2DCanvasBlank,
   isElement,
   isShadowRoot,
+  parentElementOrShadowHost,
   maskInputValue,
   isNativeShadowDom,
   stringifyStylesheet,
@@ -452,7 +453,7 @@ export function needMaskingText(
     const el: HTMLElement | null =
       node.nodeType === node.ELEMENT_NODE
         ? (node as HTMLElement)
-        : node.parentElement;
+        : parentElementOrShadowHost(node);
     if (el === null) return false;
 
     if (el.tagName === 'INPUT') {
@@ -806,7 +807,7 @@ function serializeTextNode(
 
   if (!isStyle && !isScript && !isTextarea && textContent && forceMask) {
     textContent = maskTextFn
-      ? maskTextFn(textContent, n.parentElement)
+      ? maskTextFn(textContent, parentElementOrShadowHost(n))
       : textContent.replace(/[\S]/g, '*');
   }
   if (isTextarea && textContent && (maskInputOptions.textarea || forceMask)) {

@@ -11,7 +11,11 @@ import type {
 } from '@sentry/rrweb-types';
 import type { IMirror, Mirror } from '@sentry/rrweb-snapshot';
 import { createMatchPredicate, distanceToMatch } from '@sentry/rrweb-snapshot';
-import { isShadowRoot, IGNORED_NODE } from '@sentry/rrweb-snapshot';
+import {
+  isShadowRoot,
+  IGNORED_NODE,
+  parentElementOrShadowHost,
+} from '@sentry/rrweb-snapshot';
 import type { RRNode, RRIFrameElement } from '@sentry/rrdom';
 
 export function on(
@@ -216,12 +220,6 @@ export function getWindowWidth(): number {
   );
 }
 
-/**
- * Returns the given node as an HTMLElement if it is one, otherwise the parent node as an HTMLElement
- * @param node - node to check
- * @returns HTMLElement or null
- */
-
 export function closestElementOfNode(node: Node | null): HTMLElement | null {
   if (!node) {
     return null;
@@ -229,11 +227,9 @@ export function closestElementOfNode(node: Node | null): HTMLElement | null {
 
   // Catch access to node properties to avoid Firefox "permission denied" errors
   try {
-    const el: HTMLElement | null =
-      node.nodeType === node.ELEMENT_NODE
-        ? (node as HTMLElement)
-        : node.parentElement;
-    return el;
+    if (node.nodeType === node.ELEMENT_NODE) return node as HTMLElement;
+    if (isShadowRoot(node)) return node.host as HTMLElement;
+    return parentElementOrShadowHost(node);
   } catch (error) {
     return null;
   }
