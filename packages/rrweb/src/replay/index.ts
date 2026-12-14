@@ -988,9 +988,16 @@ export class Replayer {
   }
 
   private insertStyleRules(
-    documentElement: HTMLElement | RRElement,
-    head: HTMLHeadElement | RRElement,
+    documentElement: HTMLElement | RRElement | null,
+    head: HTMLHeadElement | RRElement | null,
   ) {
+    // A malformed or truncated full snapshot can rebuild into a document
+    // without a root element; skip injecting styles rather than crash playback.
+    if (!documentElement) {
+      return this.warn(
+        'Unable to insert style rules: document has no root element.',
+      );
+    }
     const injectStylesRules = getInjectStyleRules(
       this.config.blockClass,
     ).concat(this.config.insertStyleRules);
