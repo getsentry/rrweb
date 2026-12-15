@@ -34,6 +34,7 @@ import adoptedStyleSheetRemovedHost, {
   mutatedEvents as adoptedStyleSheetRemovedHostMutated,
 } from './events/adopted-style-sheet-removed-host';
 import documentReplacementEvents from './events/document-replacement';
+import doctypeOnlySnapshotEvents from './events/doctype-only-snapshot';
 import hoverInIframeShadowDom from './events/iframe-shadowdom-hover';
 import customElementDefineClass from './events/custom-element-define-class';
 import removeNodeEvents from './events/remove-node';
@@ -1368,6 +1369,27 @@ describe('replayer', function () {
     expect(warningThrown).not.toHaveBeenCalled();
     // No errors should be thrown.
     expect(errorThrown).not.toHaveBeenCalled();
+  });
+
+  it('can replay a full snapshot without a root element', async () => {
+    await page.evaluate(
+      `events = ${JSON.stringify(doctypeOnlySnapshotEvents)}`,
+    );
+    const errorThrown = vi.fn();
+    page.on('pageerror', errorThrown);
+    await page.evaluate(`
+      const { Replayer } = rrweb;
+      var replayer = new Replayer(events);
+      replayer.pause(0);
+    `);
+    expect(errorThrown).not.toHaveBeenCalled();
+
+    await page.evaluate('replayer.pause(600);');
+    expect(errorThrown).not.toHaveBeenCalled();
+    const contentDocument = await (await page.$('iframe'))!.contentFrame();
+    expect(await contentDocument!.$eval('p', (el) => el.textContent)).toBe(
+      'loaded',
+    );
   });
 
   it('should remove outdated hover styles in iframes and shadow doms', async () => {

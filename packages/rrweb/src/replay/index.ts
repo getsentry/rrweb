@@ -988,9 +988,17 @@ export class Replayer {
   }
 
   private insertStyleRules(
-    documentElement: HTMLElement | RRElement,
+    documentElement: HTMLElement | RRElement | null,
     head: HTMLHeadElement | RRElement,
   ) {
+    // A full snapshot taken while the page held only a doctype (e.g. between
+    // `document.open()` and the write that creates `<html>`) rebuilds into a
+    // document without a root element. Skip the styles instead of throwing.
+    if (!documentElement) {
+      return this.warn(
+        'Unable to insert style rules: document has no root element.',
+      );
+    }
     const injectStylesRules = getInjectStyleRules(
       this.config.blockClass,
     ).concat(this.config.insertStyleRules);
