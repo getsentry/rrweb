@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.48.3
+
+### Bug Fixes 🐛
+
+- (replay) Don't crash on full snapshots without a root element by @gggritso with @sentry and @sentry-junior in [#388](https://github.com/getsentry/rrweb/pull/388)
+- (replays) Mask and block text directly under a shadow root by @JoshuaKGoldberg in [#387](https://github.com/getsentry/rrweb/pull/387)
+
+### Internal Changes 🔧
+
+- (rrweb-snapshot) Wait for blob src in picture-blob integration test by @andreiborza and @claude in [#384](https://github.com/getsentry/rrweb/pull/384)
+
 ## 2.48.2
 
 ### Bug Fixes 🐛
