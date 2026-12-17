@@ -440,9 +440,16 @@ export default class MutationBuffer {
       this.shadowDomManager.removeShadowRootsFor(removedNode);
     }
 
+    const removedIds = new Set<number>();
+    if (this.movedSet.size > 0 || this.addedSet.size > 0) {
+      for (const remove of this.removes) {
+        removedIds.add(remove.id);
+      }
+    }
+
     for (const n of this.movedSet) {
       if (
-        isParentRemoved(this.removes, n, this.mirror) &&
+        isParentRemoved(removedIds, n, this.mirror) &&
         !this.movedSet.has(n.parentNode!)
       ) {
         continue;
@@ -453,7 +460,7 @@ export default class MutationBuffer {
     for (const n of this.addedSet) {
       if (
         !isAncestorInSet(this.droppedSet, n) &&
-        !isParentRemoved(this.removes, n, this.mirror)
+        !isParentRemoved(removedIds, n, this.mirror)
       ) {
         pushAdd(n);
       } else if (isAncestorInSet(this.movedSet, n)) {
@@ -895,23 +902,23 @@ function deepDelete(addsSet: Set<Node>, n: Node) {
 }
 
 function isParentRemoved(
-  removes: removedNodeMutation[],
+  removedIds: ReadonlySet<number>,
   n: Node,
   mirror: Mirror,
 ): boolean {
-  if (removes.length === 0) return false;
-  return _isParentRemoved(removes, n, mirror);
+  if (removedIds.size === 0) return false;
+  return _isParentRemoved(removedIds, n, mirror);
 }
 
 function _isParentRemoved(
-  removes: removedNodeMutation[],
+  removedIds: ReadonlySet<number>,
   n: Node,
   mirror: Mirror,
 ): boolean {
   let node: ParentNode | null = n.parentNode;
   while (node) {
     const parentId = mirror.getId(node);
-    if (removes.some((r) => r.id === parentId)) {
+    if (removedIds.has(parentId)) {
       return true;
     }
     node = node.parentNode;
