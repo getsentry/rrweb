@@ -230,3 +230,110 @@ describe('MutationBuffer shadow DOM mirror cleanup (regression)', () => {
     expect(mirror.getNode(slotId)).toBeNull();
   });
 });
+
+describe('MutationBuffer removed parent lookup', () => {
+  let doc: Document;
+  let mirror: Mirror;
+
+  beforeEach(() => {
+    doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML = '';
+    mirror = new Mirror();
+    snapshot(doc, { mirror });
+  });
+
+  it('drops nodes added under a parent removed in the same batch', () => {
+    const payloads: Array<{ adds: unknown[]; removes: unknown[] }> = [];
+    const buffer = createBuffer(doc, mirror, (p) => {
+      payloads.push(p as { adds: unknown[]; removes: unknown[] });
+    });
+
+    const parent = doc.createElement('div');
+    doc.body.appendChild(parent);
+    buffer.processMutations([childListMutation(doc.body, [parent])]);
+    payloads.length = 0;
+
+    const child = doc.createElement('span');
+    parent.appendChild(child);
+    parent.remove();
+
+    buffer.processMutations([
+      childListMutation(parent, [child]),
+      childListMutation(doc.body, [], [parent]),
+    ]);
+
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0].removes).toHaveLength(1);
+    expect(payloads[0].adds).toHaveLength(0);
+  });
+
+  it('preserves a node moved out of a removed parent into a surviving container', () => {
+    const payloads: Array<{ adds: unknown[]; removes: unknown[] }> = [];
+    const buffer = createBuffer(doc, mirror, (p) => {
+      payloads.push(p as { adds: unknown[]; removes: unknown[] });
+    });
+
+    const oldParent = doc.createElement('div');
+    const survivingParent = doc.createElement('div');
+    const child = doc.createElement('span');
+    oldParent.appendChild(child);
+    doc.body.appendChild(oldParent);
+    doc.body.appendChild(survivingParent);
+    buffer.processMutations([
+      childListMutation(doc.body, [oldParent, survivingParent]),
+    ]);
+    payloads.length = 0;
+
+    survivingParent.appendChild(child);
+    oldParent.remove();
+
+    buffer.processMutations([
+      childListMutation(oldParent, [], [child]),
+      childListMutation(survivingParent, [child]),
+      childListMutation(doc.body, [], [oldParent]),
+    ]);
+
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0].adds).toHaveLength(1);
+    expect(payloads[0].removes.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('handles large simultaneous remove and add batches', () => {
+    const payloads: Array<{ adds: unknown[]; removes: unknown[] }> = [];
+    const buffer = createBuffer(doc, mirror, (p) => {
+      payloads.push(p as { adds: unknown[]; removes: unknown[] });
+    });
+
+    let container: HTMLElement = doc.body;
+    for (let depth = 0; depth < 5; depth++) {
+      const wrapper = doc.createElement('div');
+      container.appendChild(wrapper);
+      container = wrapper;
+    }
+
+    const oldNodes: HTMLElement[] = [];
+    for (let i = 0; i < 500; i++) {
+      const el = doc.createElement('div');
+      container.appendChild(el);
+      oldNodes.push(el);
+    }
+    buffer.processMutations([
+      childListMutation(doc.body, [doc.body.firstChild!]),
+    ]);
+    payloads.length = 0;
+
+    for (const el of oldNodes) el.remove();
+    const newNodes: HTMLElement[] = [];
+    for (let i = 0; i < 500; i++) {
+      const el = doc.createElement('div');
+      container.appendChild(el);
+      newNodes.push(el);
+    }
+
+    buffer.processMutations([childListMutation(container, newNodes, oldNodes)]);
+
+    expect(payloads).toHaveLength(1);
+    expect(payloads[0].removes).toHaveLength(500);
+    expect(payloads[0].adds).toHaveLength(500);
+  });
+});
