@@ -558,25 +558,29 @@ function initInputObserver({
     // the other radios with the same name attribute will be unchecked.
     const name: string | undefined = (target as HTMLInputElement).name;
     if (type === 'radio' && name && isChecked) {
-      doc
-        .querySelectorAll(`input[type="radio"][name="${name}"]`)
-        .forEach((el) => {
-          if (el !== target) {
-            const text = maskInputValue({
-              // share mask behavior of `target`
-              isMasked: forceMask,
-              element: el as HTMLInputElement,
-              value: getInputValue(el as HTMLInputElement, tagName, type),
-              maskInputFn,
-            });
-            cbWithDedup(
-              el,
-              userTriggeredOnInput
-                ? { text, isChecked: !isChecked, userTriggered: false }
-                : { text, isChecked: !isChecked },
-            );
-          }
-        });
+      // Avoid building a CSS selector from the name: names can contain
+      // characters (e.g. quotes) that make the selector invalid.
+      Array.from(doc.getElementsByName(name)).forEach((el) => {
+        if (
+          el !== target &&
+          el.tagName.toLowerCase() === 'input' &&
+          (el as HTMLInputElement).type?.toLowerCase() === 'radio'
+        ) {
+          const text = maskInputValue({
+            // share mask behavior of `target`
+            isMasked: forceMask,
+            element: el as HTMLInputElement,
+            value: getInputValue(el as HTMLInputElement, tagName, type),
+            maskInputFn,
+          });
+          cbWithDedup(
+            el,
+            userTriggeredOnInput
+              ? { text, isChecked: !isChecked, userTriggered: false }
+              : { text, isChecked: !isChecked },
+          );
+        }
+      });
     }
   }
   function cbWithDedup(target: EventTarget, v: inputValue) {
