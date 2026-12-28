@@ -30,10 +30,12 @@ describe('Utilities for other modules', () => {
       const listener = vi.fn((event: Event) => event.preventDefault());
       const stop = on('mousemove', listener, doc);
       expect(
-        doc.dispatchEvent(new MouseEvent('mousemove', { cancelable: true })),
+        doc.body.dispatchEvent(
+          new MouseEvent('mousemove', { cancelable: true }),
+        ),
       ).toBe(true);
       stop();
-      doc.dispatchEvent(new MouseEvent('mousemove'));
+      doc.body.dispatchEvent(new MouseEvent('mousemove'));
       expect(listener).toHaveBeenCalledTimes(1);
     } finally {
       frame.remove();
