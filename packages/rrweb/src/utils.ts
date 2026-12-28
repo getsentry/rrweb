@@ -18,12 +18,35 @@ import {
 } from '@sentry/rrweb-snapshot';
 import type { RRNode, RRIFrameElement } from '@sentry/rrdom';
 
+export type WindowWithAngularZone = IWindow & {
+  Zone?: {
+    __symbol__?: (key: string) => string;
+  };
+};
+
 export function on(
   type: string,
   fn: EventListenerOrEventListenerObject,
   target: Document | IWindow = document,
 ): listenerHandler {
   const options = { capture: true, passive: true };
+  // Zone.js shares the first listener's passive flag with later listeners,
+  // which can prevent application code from cancelling the event.
+  const win: WindowWithAngularZone | null =
+    'defaultView' in target ? target.defaultView : target;
+  const zone = win?.Zone;
+  if (typeof zone?.__symbol__ === 'function') {
+    const methods = target as unknown as Record<string, unknown>;
+    const add = methods[zone.__symbol__('addEventListener')];
+    const remove = methods[zone.__symbol__('removeEventListener')];
+    if (typeof add === 'function' && typeof remove === 'function') {
+      add.call(target, type, fn, options);
+      return () => {
+        remove.call(target, type, fn, options);
+      };
+    }
+  }
+
   target.addEventListener(type, fn, options);
   return () => target.removeEventListener(type, fn, options);
 }
