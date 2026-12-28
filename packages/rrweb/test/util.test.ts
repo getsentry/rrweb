@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 import {
+  on,
   getRootShadowHost,
   isBlocked,
   StyleSheetMirror,
@@ -11,6 +12,36 @@ import {
 } from '../src/utils';
 
 describe('Utilities for other modules', () => {
+  it('registers and removes passive listeners outside Zone.js', () => {
+    const frame = document.createElement('iframe');
+    document.body.appendChild(frame);
+    try {
+      const doc = frame.contentDocument!;
+      Object.assign(frame.contentWindow!, {
+        Zone: { __symbol__: (name: string) => 'original_' + name },
+      });
+      Object.assign(doc, {
+        original_addEventListener: doc.addEventListener,
+        original_removeEventListener: doc.removeEventListener,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      });
+
+      const listener = vi.fn((event: Event) => event.preventDefault());
+      const stop = on('mousemove', listener, doc);
+      expect(
+        doc.body.dispatchEvent(
+          new MouseEvent('mousemove', { cancelable: true }),
+        ),
+      ).toBe(true);
+      stop();
+      doc.body.dispatchEvent(new MouseEvent('mousemove'));
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      frame.remove();
+    }
+  });
+
   describe('StyleSheetMirror', () => {
     it('should create a StyleSheetMirror', () => {
       const mirror = new StyleSheetMirror();

@@ -9,7 +9,7 @@ import {
   toUpperCase,
 } from '@sentry/rrweb-snapshot';
 import type { FontFaceSet } from 'css-font-loading-module';
-import type { StyleSheetMirror } from '../utils';
+import type { StyleSheetMirror, WindowWithAngularZone } from '../utils';
 import {
   throttle,
   on,
@@ -50,11 +50,6 @@ import { callbackWrapper } from './error-handler';
 
 type WindowWithStoredMutationObserver = IWindow & {
   __rrMutationObserver?: MutationObserver;
-};
-type WindowWithAngularZone = IWindow & {
-  Zone?: {
-    __symbol__?: (key: string) => string;
-  };
 };
 
 export const mutationBuffers: MutationBuffer[] = [];
