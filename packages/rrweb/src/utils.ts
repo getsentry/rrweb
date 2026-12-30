@@ -122,12 +122,31 @@ export function hookSetter<T>(
               d.set!.call(this, value);
             }, 0);
             if (original && original.set) {
-              original.set.call(this, value);
+              try {
+                original.set.call(this, value);
+              } catch (error) {
+                // The SDK compares this stack to the stack of `error` to find the frame of this setter.
+                // It must be created here, so that its top frame is this setter.
+                addCatchSite(error, new Error());
+                throw error;
+              }
             }
           },
         },
   );
   return () => hookSetter(target, key, original || {}, true);
+}
+
+function addCatchSite(error: unknown, catchSite: Error): void {
+  try {
+    Object.defineProperty(error, '__rrweb_catch_site__', {
+      value: catchSite,
+      configurable: true,
+      writable: true,
+    });
+  } catch {
+    // `error` may be a primitive or a frozen object
+  }
 }
 
 // copy from https://github.com/getsentry/sentry-javascript/blob/b2109071975af8bf0316d3b5b38f519bdaf5dc15/packages/utils/src/object.ts
