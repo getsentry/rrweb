@@ -8,6 +8,7 @@ import {
   inDom,
   shadowHostInDom,
   getShadowHost,
+  hookSetter,
 } from '../src/utils';
 
 describe('Utilities for other modules', () => {
@@ -249,6 +250,59 @@ describe('Utilities for other modules', () => {
       expect(
         isBlocked(shadowRoot.firstChild, 'blockblock', '.foo', null, false),
       ).toEqual(true);
+    });
+  });
+
+  describe('hookSetter', () => {
+    type CaughtError = Error & { __rrweb_catch_site__?: Error };
+
+    let resetHook: () => void;
+
+    beforeEach(() => {
+      resetHook = hookSetter(HTMLInputElement.prototype, 'value', {
+        set: () => undefined,
+      });
+    });
+
+    afterEach(() => {
+      resetHook();
+    });
+
+    function setValue(target: unknown, value: unknown): CaughtError {
+      const { set } = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!;
+
+      try {
+        set!.call(target, value);
+      } catch (error) {
+        return error as CaughtError;
+      }
+
+      throw new Error('Expected the setter to throw');
+    }
+
+    it('adds the catch site to an error of the original setter', () => {
+      const error = setValue(null, 'text');
+
+      expect(error.name).toBe('TypeError');
+      expect(error.__rrweb_catch_site__?.stack?.split('\n')[1]).toMatch(
+        /\bset\b.*utils\.ts/,
+      );
+      expect(Object.keys(error)).not.toContain('__rrweb_catch_site__');
+    });
+
+    it('rethrows an error that cannot be extended', () => {
+      const frozenError = Object.freeze(new Error('frozen'));
+
+      const error = setValue(document.createElement('input'), {
+        toString() {
+          throw frozenError;
+        },
+      });
+
+      expect(error).toBe(frozenError);
     });
   });
 });
