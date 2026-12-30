@@ -26,6 +26,7 @@ interface IWindow extends Window {
     addCustomEvent<T>(tag: string, payload: T): void;
   };
   emit: (e: eventWithTime) => undefined;
+  breakGetter: (prototype: object, property: string) => void;
 }
 
 const setup = function (
@@ -91,15 +92,21 @@ describe('error-handler', function (this: ISuite) {
   );
 
   describe('CSSStyleSheet.prototype', () => {
-    it('triggers for errors from insertRule', async () => {
+    beforeEach(async () => {
       await ctx.page.evaluate(() => {
-        // @ts-ignore rewrite this to something buggy
-        window.CSSStyleSheet.prototype.insertRule = function () {
-          // @ts-ignore
-          window.doSomethingWrong();
+        // Breaks a property that rrweb reads to record the call, so that the error comes from rrweb
+        (window as unknown as IWindow).breakGetter = (prototype, property) => {
+          Object.defineProperty(prototype, property, {
+            get() {
+              // @ts-ignore
+              window.doSomethingWrong();
+            },
+          });
         };
       });
+    });
 
+    it('triggers for errors from insertRule', async () => {
       await ctx.page.evaluate(() => {
         const { record } = (window as unknown as IWindow).rrweb;
         record({
@@ -111,6 +118,10 @@ describe('error-handler', function (this: ISuite) {
 
         // Trigger buggy style sheet insert
         setTimeout(() => {
+          (window as unknown as IWindow).breakGetter(
+            StyleSheet.prototype,
+            'ownerNode',
+          );
           // @ts-ignore
           document.styleSheets[0].insertRule('body { background: blue; }');
         }, 50);
@@ -128,14 +139,6 @@ describe('error-handler', function (this: ISuite) {
 
     it('triggers for errors from deleteRule', async () => {
       await ctx.page.evaluate(() => {
-        // @ts-ignore rewrite this to something buggy
-        window.CSSStyleSheet.prototype.deleteRule = function () {
-          // @ts-ignore
-          window.doSomethingWrong();
-        };
-      });
-
-      await ctx.page.evaluate(() => {
         const { record } = (window as unknown as IWindow).rrweb;
         record({
           errorHandler: (error) => {
@@ -146,6 +149,10 @@ describe('error-handler', function (this: ISuite) {
 
         // Trigger buggy style sheet delete
         setTimeout(() => {
+          (window as unknown as IWindow).breakGetter(
+            StyleSheet.prototype,
+            'ownerNode',
+          );
           document.styleSheets[0].deleteRule(0);
         }, 50);
       });
@@ -162,14 +169,6 @@ describe('error-handler', function (this: ISuite) {
 
     it('triggers for errors from replace', async () => {
       await ctx.page.evaluate(() => {
-        // @ts-ignore rewrite this to something buggy
-        window.CSSStyleSheet.prototype.replace = function () {
-          // @ts-ignore
-          window.doSomethingWrong();
-        };
-      });
-
-      await ctx.page.evaluate(() => {
         const { record } = (window as unknown as IWindow).rrweb;
         record({
           errorHandler: (error) => {
@@ -180,6 +179,10 @@ describe('error-handler', function (this: ISuite) {
 
         // Trigger buggy style sheet insert
         setTimeout(() => {
+          (window as unknown as IWindow).breakGetter(
+            StyleSheet.prototype,
+            'ownerNode',
+          );
           // @ts-ignore
           document.styleSheets[0].replace('body { background: blue; }');
         }, 50);
@@ -197,14 +200,6 @@ describe('error-handler', function (this: ISuite) {
 
     it('triggers for errors from replaceSync', async () => {
       await ctx.page.evaluate(() => {
-        // @ts-ignore rewrite this to something buggy
-        window.CSSStyleSheet.prototype.replaceSync = function () {
-          // @ts-ignore
-          window.doSomethingWrong();
-        };
-      });
-
-      await ctx.page.evaluate(() => {
         const { record } = (window as unknown as IWindow).rrweb;
         record({
           errorHandler: (error) => {
@@ -215,6 +210,10 @@ describe('error-handler', function (this: ISuite) {
 
         // Trigger buggy style sheet insert
         setTimeout(() => {
+          (window as unknown as IWindow).breakGetter(
+            StyleSheet.prototype,
+            'ownerNode',
+          );
           // @ts-ignore
           document.styleSheets[0].replaceSync('body { background: blue; }');
         }, 50);
@@ -232,14 +231,6 @@ describe('error-handler', function (this: ISuite) {
 
     it('triggers for errors from CSSGroupingRule.insertRule', async () => {
       await ctx.page.evaluate(() => {
-        // @ts-ignore rewrite this to something buggy
-        window.CSSGroupingRule.prototype.insertRule = function () {
-          // @ts-ignore
-          window.doSomethingWrong();
-        };
-      });
-
-      await ctx.page.evaluate(() => {
         const { record } = (window as unknown as IWindow).rrweb;
         record({
           errorHandler: (error) => {
@@ -254,6 +245,10 @@ describe('error-handler', function (this: ISuite) {
           const atMediaRule = document.styleSheets[0]
             .cssRules[0] as CSSMediaRule;
 
+          (window as unknown as IWindow).breakGetter(
+            CSSRule.prototype,
+            'parentStyleSheet',
+          );
           const ruleIdx0 = atMediaRule.insertRule(
             'body { background: #000; }',
             0,
@@ -273,14 +268,6 @@ describe('error-handler', function (this: ISuite) {
 
     it('triggers for errors from CSSGroupingRule.deleteRule', async () => {
       await ctx.page.evaluate(() => {
-        // @ts-ignore rewrite this to something buggy
-        window.CSSGroupingRule.prototype.deleteRule = function () {
-          // @ts-ignore
-          window.doSomethingWrong();
-        };
-      });
-
-      await ctx.page.evaluate(() => {
         const { record } = (window as unknown as IWindow).rrweb;
         record({
           errorHandler: (error) => {
@@ -295,6 +282,10 @@ describe('error-handler', function (this: ISuite) {
           const atMediaRule = document.styleSheets[0]
             .cssRules[0] as CSSMediaRule;
 
+          (window as unknown as IWindow).breakGetter(
+            CSSRule.prototype,
+            'parentStyleSheet',
+          );
           const ruleIdx0 = atMediaRule.deleteRule(0);
         }, 50);
       });
@@ -311,14 +302,6 @@ describe('error-handler', function (this: ISuite) {
 
     it('triggers for errors from CSSStyleDeclaration.setProperty', async () => {
       await ctx.page.evaluate(() => {
-        // @ts-ignore rewrite this to something buggy
-        window.CSSStyleDeclaration.prototype.setProperty = function () {
-          // @ts-ignore
-          window.doSomethingWrong();
-        };
-      });
-
-      await ctx.page.evaluate(() => {
         const { record } = (window as unknown as IWindow).rrweb;
         record({
           errorHandler: (error) => {
@@ -329,6 +312,10 @@ describe('error-handler', function (this: ISuite) {
 
         // Trigger buggy style sheet insert
         setTimeout(() => {
+          (window as unknown as IWindow).breakGetter(
+            CSSStyleDeclaration.prototype,
+            'parentRule',
+          );
           (
             document.styleSheets[0].cssRules[0] as unknown as {
               style: CSSStyleDeclaration;
@@ -349,14 +336,6 @@ describe('error-handler', function (this: ISuite) {
 
     it('triggers for errors from CSSStyleDeclaration.removeProperty', async () => {
       await ctx.page.evaluate(() => {
-        // @ts-ignore rewrite this to something buggy
-        window.CSSStyleDeclaration.prototype.removeProperty = function () {
-          // @ts-ignore
-          window.doSomethingWrong();
-        };
-      });
-
-      await ctx.page.evaluate(() => {
         const { record } = (window as unknown as IWindow).rrweb;
         record({
           errorHandler: (error) => {
@@ -367,6 +346,10 @@ describe('error-handler', function (this: ISuite) {
 
         // Trigger buggy style sheet insert
         setTimeout(() => {
+          (window as unknown as IWindow).breakGetter(
+            CSSStyleDeclaration.prototype,
+            'parentRule',
+          );
           (
             document.styleSheets[0].cssRules[0] as unknown as {
               style: CSSStyleDeclaration;
@@ -384,6 +367,54 @@ describe('error-handler', function (this: ISuite) {
         'TypeError: window.doSomethingWrong is not a function',
       );
     });
+  });
+
+  it.each([
+    'CSSStyleSheet.insertRule',
+    'CSSStyleSheet.deleteRule',
+    'CSSStyleSheet.replaceSync',
+    'CSSGroupingRule.insertRule',
+    'CSSGroupingRule.deleteRule',
+    'CSSStyleDeclaration.setProperty',
+    'CSSStyleDeclaration.removeProperty',
+  ])('does not trigger for errors of the native %s', async (name) => {
+    const result = await ctx.page.evaluate((name) => {
+      const handledErrors: string[] = [];
+      const { record } = (window as unknown as IWindow).rrweb;
+      record({
+        errorHandler: (error) => {
+          handledErrors.push(`${error}`);
+        },
+        emit: (window as unknown as IWindow).emit,
+      });
+
+      const sheet = document.styleSheets[0];
+      sheet.insertRule('@media all {}');
+      const mediaRule = sheet.cssRules[0] as CSSMediaRule;
+      const readOnlyStyle = getComputedStyle(document.body);
+
+      const invalidCalls: Record<string, () => unknown> = {
+        'CSSStyleSheet.insertRule': () => sheet.insertRule('}{'),
+        'CSSStyleSheet.deleteRule': () => sheet.deleteRule(99),
+        'CSSStyleSheet.replaceSync': () => sheet.replaceSync(''),
+        'CSSGroupingRule.insertRule': () => mediaRule.insertRule('}{'),
+        'CSSGroupingRule.deleteRule': () => mediaRule.deleteRule(99),
+        'CSSStyleDeclaration.setProperty': () =>
+          readOnlyStyle.setProperty('color', 'red'),
+        'CSSStyleDeclaration.removeProperty': () =>
+          readOnlyStyle.removeProperty('color'),
+      };
+
+      try {
+        invalidCalls[name]();
+      } catch (error) {
+        return { handledErrors, isNativeError: error instanceof DOMException };
+      }
+
+      return { handledErrors, isNativeError: false };
+    }, name);
+
+    expect(result).toEqual({ handledErrors: [], isNativeError: true });
   });
 
   it('triggers for errors from mutation observer', async () => {

@@ -697,6 +697,25 @@ function getIdAndStyleId(
   };
 }
 
+/**
+ * Wraps `original`, so that `observe` runs before each call.
+ * Only errors of `observe` go to the `errorHandler`. An error of `original` is
+ * not an error of rrweb, so it must reach the caller unhandled.
+ */
+function observeCalls<This, Args extends unknown[], Return>(
+  original: (...args: Args) => Return,
+  observe: (thisArg: This, argumentsList: Args) => void,
+): (...args: Args) => Return {
+  const wrappedObserve = callbackWrapper(observe);
+
+  return new Proxy(original, {
+    apply(target, thisArg: This, argumentsList: Args) {
+      wrappedObserve(thisArg, argumentsList);
+      return target.apply(thisArg, argumentsList);
+    },
+  });
+}
+
 function initStyleSheetObserver(
   { styleSheetRuleCb, mirror, stylesheetManager }: observerParam,
   { win }: { win: IWindow },
@@ -710,125 +729,101 @@ function initStyleSheetObserver(
 
   // eslint-disable-next-line @typescript-eslint/unbound-method
   const insertRule = win.CSSStyleSheet.prototype.insertRule;
-  win.CSSStyleSheet.prototype.insertRule = new Proxy(insertRule, {
-    apply: callbackWrapper(
-      (
-        target: typeof insertRule,
-        thisArg: CSSStyleSheet,
-        argumentsList: [string, number | undefined],
-      ) => {
-        const [rule, index] = argumentsList;
+  win.CSSStyleSheet.prototype.insertRule = observeCalls(
+    insertRule,
+    (thisArg: CSSStyleSheet, argumentsList: [string, number | undefined]) => {
+      const [rule, index] = argumentsList;
 
-        const { id, styleId } = getIdAndStyleId(
-          thisArg,
-          mirror,
-          stylesheetManager.styleMirror,
-        );
+      const { id, styleId } = getIdAndStyleId(
+        thisArg,
+        mirror,
+        stylesheetManager.styleMirror,
+      );
 
-        if ((id && id !== -1) || (styleId && styleId !== -1)) {
-          styleSheetRuleCb({
-            id,
-            styleId,
-            adds: [{ rule, index }],
-          });
-        }
-        return target.apply(thisArg, argumentsList);
-      },
-    ),
-  });
+      if ((id && id !== -1) || (styleId && styleId !== -1)) {
+        styleSheetRuleCb({
+          id,
+          styleId,
+          adds: [{ rule, index }],
+        });
+      }
+    },
+  );
 
   // eslint-disable-next-line @typescript-eslint/unbound-method
   const deleteRule = win.CSSStyleSheet.prototype.deleteRule;
-  win.CSSStyleSheet.prototype.deleteRule = new Proxy(deleteRule, {
-    apply: callbackWrapper(
-      (
-        target: typeof deleteRule,
-        thisArg: CSSStyleSheet,
-        argumentsList: [number],
-      ) => {
-        const [index] = argumentsList;
+  win.CSSStyleSheet.prototype.deleteRule = observeCalls(
+    deleteRule,
+    (thisArg: CSSStyleSheet, argumentsList: [number]) => {
+      const [index] = argumentsList;
 
-        const { id, styleId } = getIdAndStyleId(
-          thisArg,
-          mirror,
-          stylesheetManager.styleMirror,
-        );
+      const { id, styleId } = getIdAndStyleId(
+        thisArg,
+        mirror,
+        stylesheetManager.styleMirror,
+      );
 
-        if ((id && id !== -1) || (styleId && styleId !== -1)) {
-          styleSheetRuleCb({
-            id,
-            styleId,
-            removes: [{ index }],
-          });
-        }
-        return target.apply(thisArg, argumentsList);
-      },
-    ),
-  });
+      if ((id && id !== -1) || (styleId && styleId !== -1)) {
+        styleSheetRuleCb({
+          id,
+          styleId,
+          removes: [{ index }],
+        });
+      }
+    },
+  );
 
   let replace: (text: string) => Promise<CSSStyleSheet>;
 
   if (win.CSSStyleSheet.prototype.replace) {
     // eslint-disable-next-line @typescript-eslint/unbound-method
     replace = win.CSSStyleSheet.prototype.replace;
-    win.CSSStyleSheet.prototype.replace = new Proxy(replace, {
-      apply: callbackWrapper(
-        (
-          target: typeof replace,
-          thisArg: CSSStyleSheet,
-          argumentsList: [string],
-        ) => {
-          const [text] = argumentsList;
+    win.CSSStyleSheet.prototype.replace = observeCalls(
+      replace,
+      (thisArg: CSSStyleSheet, argumentsList: [string]) => {
+        const [text] = argumentsList;
 
-          const { id, styleId } = getIdAndStyleId(
-            thisArg,
-            mirror,
-            stylesheetManager.styleMirror,
-          );
+        const { id, styleId } = getIdAndStyleId(
+          thisArg,
+          mirror,
+          stylesheetManager.styleMirror,
+        );
 
-          if ((id && id !== -1) || (styleId && styleId !== -1)) {
-            styleSheetRuleCb({
-              id,
-              styleId,
-              replace: text,
-            });
-          }
-          return target.apply(thisArg, argumentsList);
-        },
-      ),
-    });
+        if ((id && id !== -1) || (styleId && styleId !== -1)) {
+          styleSheetRuleCb({
+            id,
+            styleId,
+            replace: text,
+          });
+        }
+      },
+    );
   }
 
   let replaceSync: (text: string) => void;
   if (win.CSSStyleSheet.prototype.replaceSync) {
     // eslint-disable-next-line @typescript-eslint/unbound-method
     replaceSync = win.CSSStyleSheet.prototype.replaceSync;
-    win.CSSStyleSheet.prototype.replaceSync = new Proxy(replaceSync, {
-      apply: callbackWrapper(
-        (
-          target: typeof replaceSync,
-          thisArg: CSSStyleSheet,
-          argumentsList: [string],
-        ) => {
-          const [text] = argumentsList;
+    win.CSSStyleSheet.prototype.replaceSync = observeCalls(
+      replaceSync,
+      (thisArg: CSSStyleSheet, argumentsList: [string]) => {
+        const [text] = argumentsList;
 
-          const { id, styleId } = getIdAndStyleId(
-            thisArg,
-            mirror,
-            stylesheetManager.styleMirror,
-          );
+        const { id, styleId } = getIdAndStyleId(
+          thisArg,
+          mirror,
+          stylesheetManager.styleMirror,
+        );
 
-          if ((id && id !== -1) || (styleId && styleId !== -1)) {
-            styleSheetRuleCb({
-              id,
-              styleId,
-              replaceSync: text,
-            });
-          }
-          return target.apply(thisArg, argumentsList);
-        },
-      ),
-    });
+        if ((id && id !== -1) || (styleId && styleId !== -1)) {
+          styleSheetRuleCb({
+            id,
+            styleId,
+            replaceSync: text,
+          });
+        }
+      },
+    );
   }
 
   const supportedNestedCSSRuleTypes: {
@@ -867,73 +862,55 @@ function initStyleSheetObserver(
       deleteRule: type.prototype.deleteRule,
     };
 
-    type.prototype.insertRule = new Proxy(
+    type.prototype.insertRule = observeCalls(
       unmodifiedFunctions[typeKey].insertRule,
-      {
-        apply: callbackWrapper(
-          (
-            target: typeof insertRule,
-            thisArg: CSSRule,
-            argumentsList: [string, number | undefined],
-          ) => {
-            const [rule, index] = argumentsList;
+      (thisArg: CSSRule, argumentsList: [string, number | undefined]) => {
+        const [rule, index] = argumentsList;
 
-            const { id, styleId } = getIdAndStyleId(
-              thisArg.parentStyleSheet,
-              mirror,
-              stylesheetManager.styleMirror,
-            );
+        const { id, styleId } = getIdAndStyleId(
+          thisArg.parentStyleSheet,
+          mirror,
+          stylesheetManager.styleMirror,
+        );
 
-            if ((id && id !== -1) || (styleId && styleId !== -1)) {
-              styleSheetRuleCb({
-                id,
-                styleId,
-                adds: [
-                  {
-                    rule,
-                    index: [
-                      ...getNestedCSSRulePositions(thisArg),
-                      index || 0, // defaults to 0
-                    ],
-                  },
+        if ((id && id !== -1) || (styleId && styleId !== -1)) {
+          styleSheetRuleCb({
+            id,
+            styleId,
+            adds: [
+              {
+                rule,
+                index: [
+                  ...getNestedCSSRulePositions(thisArg),
+                  index || 0, // defaults to 0
                 ],
-              });
-            }
-            return target.apply(thisArg, argumentsList);
-          },
-        ),
+              },
+            ],
+          });
+        }
       },
     );
 
-    type.prototype.deleteRule = new Proxy(
+    type.prototype.deleteRule = observeCalls(
       unmodifiedFunctions[typeKey].deleteRule,
-      {
-        apply: callbackWrapper(
-          (
-            target: typeof deleteRule,
-            thisArg: CSSRule,
-            argumentsList: [number],
-          ) => {
-            const [index] = argumentsList;
+      (thisArg: CSSRule, argumentsList: [number]) => {
+        const [index] = argumentsList;
 
-            const { id, styleId } = getIdAndStyleId(
-              thisArg.parentStyleSheet,
-              mirror,
-              stylesheetManager.styleMirror,
-            );
+        const { id, styleId } = getIdAndStyleId(
+          thisArg.parentStyleSheet,
+          mirror,
+          stylesheetManager.styleMirror,
+        );
 
-            if ((id && id !== -1) || (styleId && styleId !== -1)) {
-              styleSheetRuleCb({
-                id,
-                styleId,
-                removes: [
-                  { index: [...getNestedCSSRulePositions(thisArg), index] },
-                ],
-              });
-            }
-            return target.apply(thisArg, argumentsList);
-          },
-        ),
+        if ((id && id !== -1) || (styleId && styleId !== -1)) {
+          styleSheetRuleCb({
+            id,
+            styleId,
+            removes: [
+              { index: [...getNestedCSSRulePositions(thisArg), index] },
+            ],
+          });
+        }
       },
     );
   });
@@ -1078,77 +1055,65 @@ function initStyleDeclarationObserver(
 ): listenerHandler {
   // eslint-disable-next-line @typescript-eslint/unbound-method
   const setProperty = win.CSSStyleDeclaration.prototype.setProperty;
-  win.CSSStyleDeclaration.prototype.setProperty = new Proxy(setProperty, {
-    apply: callbackWrapper(
-      (
-        target: typeof setProperty,
-        thisArg: CSSStyleDeclaration,
-        argumentsList: [string, string, string],
-      ) => {
-        const [property, value, priority] = argumentsList;
+  win.CSSStyleDeclaration.prototype.setProperty = observeCalls(
+    setProperty,
+    (thisArg: CSSStyleDeclaration, argumentsList: [string, string, string]) => {
+      const [property, value, priority] = argumentsList;
 
-        // ignore this mutation if we do not care about this css attribute
-        if (ignoreCSSAttributes.has(property)) {
-          return setProperty.apply(thisArg, [property, value, priority]);
-        }
-        const { id, styleId } = getIdAndStyleId(
-          thisArg.parentRule?.parentStyleSheet,
-          mirror,
-          stylesheetManager.styleMirror,
-        );
-        if ((id && id !== -1) || (styleId && styleId !== -1)) {
-          styleDeclarationCb({
-            id,
-            styleId,
-            set: {
-              property,
-              value,
-              priority,
-            },
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            index: getNestedCSSRulePositions(thisArg.parentRule!),
-          });
-        }
-        return target.apply(thisArg, argumentsList);
-      },
-    ),
-  });
+      // ignore this mutation if we do not care about this css attribute
+      if (ignoreCSSAttributes.has(property)) {
+        return;
+      }
+      const { id, styleId } = getIdAndStyleId(
+        thisArg.parentRule?.parentStyleSheet,
+        mirror,
+        stylesheetManager.styleMirror,
+      );
+      if ((id && id !== -1) || (styleId && styleId !== -1)) {
+        styleDeclarationCb({
+          id,
+          styleId,
+          set: {
+            property,
+            value,
+            priority,
+          },
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          index: getNestedCSSRulePositions(thisArg.parentRule!),
+        });
+      }
+    },
+  );
 
   // eslint-disable-next-line @typescript-eslint/unbound-method
   const removeProperty = win.CSSStyleDeclaration.prototype.removeProperty;
-  win.CSSStyleDeclaration.prototype.removeProperty = new Proxy(removeProperty, {
-    apply: callbackWrapper(
-      (
-        target: typeof removeProperty,
-        thisArg: CSSStyleDeclaration,
-        argumentsList: [string],
-      ) => {
-        const [property] = argumentsList;
+  win.CSSStyleDeclaration.prototype.removeProperty = observeCalls(
+    removeProperty,
+    (thisArg: CSSStyleDeclaration, argumentsList: [string]) => {
+      const [property] = argumentsList;
 
-        // ignore this mutation if we do not care about this css attribute
-        if (ignoreCSSAttributes.has(property)) {
-          return removeProperty.apply(thisArg, [property]);
-        }
-        const { id, styleId } = getIdAndStyleId(
-          thisArg.parentRule?.parentStyleSheet,
-          mirror,
-          stylesheetManager.styleMirror,
-        );
-        if ((id && id !== -1) || (styleId && styleId !== -1)) {
-          styleDeclarationCb({
-            id,
-            styleId,
-            remove: {
-              property,
-            },
-            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-            index: getNestedCSSRulePositions(thisArg.parentRule!),
-          });
-        }
-        return target.apply(thisArg, argumentsList);
-      },
-    ),
-  });
+      // ignore this mutation if we do not care about this css attribute
+      if (ignoreCSSAttributes.has(property)) {
+        return;
+      }
+      const { id, styleId } = getIdAndStyleId(
+        thisArg.parentRule?.parentStyleSheet,
+        mirror,
+        stylesheetManager.styleMirror,
+      );
+      if ((id && id !== -1) || (styleId && styleId !== -1)) {
+        styleDeclarationCb({
+          id,
+          styleId,
+          remove: {
+            property,
+          },
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          index: getNestedCSSRulePositions(thisArg.parentRule!),
+        });
+      }
+    },
+  );
 
   return callbackWrapper(() => {
     win.CSSStyleDeclaration.prototype.setProperty = setProperty;
